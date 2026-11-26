@@ -1,0 +1,443 @@
+import gongzhu from './games/gongzhu.js';
+import literature from './games/literature.js';
+import { Host } from './host.js';
+import { esc } from './cards.js';
+
+// ---- Add new games here ----
+const GAMES = { gongzhu, literature };
+
+const BOT_NAMES = ['Panda Bot', 'Tiger Bot', 'Koi Bot', 'Crane Bot', 'Mochi Bot', 'Lotus Bot', 'Dragon Bot', 'Bao Bot'];
+const $app = document.getElementById('app');
+const $toast = document.getElementById('toast');
+
+let net = null;
+async function getNet() {
+  if (!net) {
+    const mod = await import('./net.js');
+    await mod.ensureAuth();
+    net = mod;
+  }
+  return net;
+}
+const myUid = async () => (await (await getNet()).ensureAuth()).id;
+
+const S = {
+  screen: 'home', // home | setup | lobby | game
+  mode: null, // local | online
+  name: localStorage.getItem('cg-name') || '',
+  gameId: null,
+  setup: null, // {intent:'online'|'local', seats, cfg}
+  code: null, room: null, uid: null, isHost: false, mySeat: null,
+  seats: [], pub: null, priv: null, host: null, unsub: null,
+  lobbySel: null, menu: false, rulesFor: null,
+};
+
+function toast(msg, ms = 2600) {
+  $toast.textContent = msg;
+  $toast.classList.add('show');
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => $toast.classList.remove('show'), ms);
+}
+
+let raf = null;
+function rerender() {
+  if (raf) return;
+  raf = requestAnimationFrame(() => { raf = null; render(); });
+}
+
+function render() {
+  if (S.screen === 'home') renderHome();
+  else if (S.screen === 'setup') renderSetup();
+  else if (S.screen === 'lobby') renderLobby();
+  else if (S.screen === 'game') renderGame();
+  renderOverlays();
+}
+
+// ---------- overlays (rules + menu) ----------
+function renderOverlays() {
+  let el = document.getElementById('overlay');
+  if (!el) { el = document.createElement('div'); el.id = 'overlay'; document.body.appendChild(el); }
+  let html = '';
+  if (S.rulesFor) {
+    const g = GAMES[S.rulesFor];
+    html = `<div class="modal" data-close="rules"><div class="modal-box wide rules"><h3>${g.name} rules</h3>${g.rulesHTML}<button class="btn" data-close="rules">Close</button></div></div>`;
+  } else if (S.menu) {
+    const g = GAMES[S.gameId];
+    const seatRows = S.isHost && S.mode === 'online' ? S.seats.map((s, i) => s ? `<div class="seat-row"><span>${esc(s.name)}${s.bot ? ' <span class="tag bot">BOT</span>' : ''}</span>${i === S.mySeat ? '<span class="muted">you</span>' : s.uid ? `<button class="btn xs" data-botseat="${i}:${s.bot ? 0 : 1}">${s.bot ? 'Give back to player' : 'Bot takes over'}</button>` : ''}</div>` : '').join('') : '';
+    html = `<div class="modal" data-close="menu"><div class="modal-box">
+      <h3>${g.name}${S.code ? ` · Room ${S.code}` : ''}</h3>
+      <button class="btn" data-menu="rules">Rules</button>
+      ${S.code ? '<button class="btn" data-menu="invite">Copy invite link</button>' : ''}
+      ${seatRows ? `<h4>Seats</h4><p class="muted sm">If someone drops out, a bot can play for them.</p>${seatRows}` : ''}
+      <button class="btn danger" data-menu="leave">Leave game</button>
+      ${S.isHost && S.mode === 'online' ? '<p class="muted sm">You’re the host. The game runs on your device, so it pauses if you leave. Come back with the same link to resume.</p>' : ''}
+      <button class="btn" data-close="menu">Close</button>
+    </div></div>`;
+  }
+  el.innerHTML = html;
+  el.onclick = async (e) => {
+    const t = e.target.closest('[data-close],[data-menu],[data-botseat]');
+    if (!t) return;
+    if (t.dataset.close && (t.tagName === 'BUTTON' || e.target === t)) { S.rulesFor = null; S.menu = false; render(); }
+    else if (t.dataset.menu === 'rules') { S.menu = false; S.rulesFor = S.gameId; render(); }
+    else if (t.dataset.menu === 'invite') copyInvite();
+    else if (t.dataset.menu === 'leave') { S.menu = false; await leave(); }
+    else if (t.dataset.botseat) { const [i, b] = t.dataset.botseat.split(':').map(Number); S.host?.setBot(i, !!b); }
+  };
+}
+
+function shell(title, body, opts = {}) {
+  return `<header class="top">
+    ${opts.back ? '<button class="btn sm ghost" data-nav="home">← Home</button>' : '<span class="brand">🃏 Card Night</span>'}
+    <span class="title">${title}</span>
+    ${opts.menu ? '<button class="btn sm ghost" data-nav="menu">☰</button>' : '<span></span>'}
+  </header><main>${body}</main>`;
+}
+
+function bindNav() {
+  $app.querySelectorAll('[data-nav]').forEach((b) => b.onclick = async () => {
+    if (b.dataset.nav === 'home') await leave();
+    if (b.dataset.nav === 'menu') { S.menu = true; render(); }
+  });
+}
+
+// ---------- home ----------
+function renderHome() {
+  const params = new URLSearchParams(location.search);
+  const pending = params.get('room') || '';
+  $app.innerHTML = shell('', `
+    <section class="hero"><h1>Card Night</h1><p class="muted">Pick a game, invite your friends, and let bots fill any empty seats.</p></section>
+    <div class="field"><label>Your name</label><input id="name" maxlength="20" value="${esc(S.name)}" placeholder="e.g. Sunny"></div>
+    <div class="join-box">
+      <input id="code" maxlength="6" placeholder="ROOM CODE" value="${esc(pending.toUpperCase())}" autocapitalize="characters">
+      <button class="btn primary" id="joinBtn">Join room</button>
+    </div>
+    <div class="tiles">${Object.values(GAMES).map((g) => `
+      <div class="tile tile-${g.id}">
+        <div class="tile-head"><h2>${g.name}</h2><span class="muted">${g.subtitle}</span></div>
+        <p>${g.blurb}</p>
+        <div class="row wrap">
+          <button class="btn primary" data-new="${g.id}">Create room</button>
+          <button class="btn" data-practice="${g.id}">Practice vs bots</button>
+          <button class="btn ghost" data-rules="${g.id}">Rules</button>
+        </div>
+      </div>`).join('')}
+    </div>`);
+  const nameEl = document.getElementById('name');
+  nameEl.oninput = () => { S.name = nameEl.value.trim(); localStorage.setItem('cg-name', S.name); };
+  const needName = () => {
+    if (!S.name) { toast('Enter your name first'); nameEl.focus(); return true; }
+    return false;
+  };
+  document.getElementById('joinBtn').onclick = async () => {
+    if (needName()) return;
+    const code = document.getElementById('code').value.trim().toUpperCase();
+    if (!code) return toast('Enter a room code');
+    await joinByCode(code);
+  };
+  $app.querySelectorAll('[data-new],[data-practice]').forEach((b) => b.onclick = () => {
+    if (needName()) return;
+    const id = b.dataset.new || b.dataset.practice;
+    const g = GAMES[id];
+    S.gameId = id;
+    S.setup = { intent: b.dataset.new ? 'online' : 'local', seats: g.defaultSeats, cfg: g.defaultCfg() };
+    S.screen = 'setup';
+    render();
+  });
+  $app.querySelectorAll('[data-rules]').forEach((b) => b.onclick = () => { S.rulesFor = b.dataset.rules; render(); });
+}
+
+// ---------- setup ----------
+function cfgFieldsHTML(g, cfg, disabled = false) {
+  return g.cfgFields.map((f) => `<div class="field"><label>${f.label}</label>
+    <select data-cfg="${f.key}" ${disabled ? 'disabled' : ''}>${f.options.map(([v, l]) => `<option value='${JSON.stringify(v)}' ${JSON.stringify(cfg[f.key]) === JSON.stringify(v) ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`).join('');
+}
+
+function renderSetup() {
+  const g = GAMES[S.gameId];
+  const st = S.setup;
+  $app.innerHTML = shell(g.name, `
+    <div class="card-panel">
+      <h3>${st.intent === 'online' ? 'New room' : 'Practice game'} · ${g.name}</h3>
+      ${g.seatOptions.length > 1 ? `<div class="field"><label>Players</label><select id="seats">${g.seatOptions.map((n) => `<option ${n === st.seats ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` : `<p class="muted">${g.seatOptions[0]} players</p>`}
+      ${cfgFieldsHTML(g, st.cfg)}
+      <button class="btn primary big" id="go">${st.intent === 'online' ? 'Create room' : 'Start practice'}</button>
+      ${st.intent === 'local' ? '<p class="muted sm">You play with bots on this device. No internet needed.</p>' : ''}
+    </div>`, { back: true });
+  bindNav();
+  const seatsEl = document.getElementById('seats');
+  if (seatsEl) seatsEl.onchange = () => { st.seats = +seatsEl.value; };
+  $app.querySelectorAll('[data-cfg]').forEach((el) => el.onchange = () => { st.cfg[el.dataset.cfg] = JSON.parse(el.value); });
+  document.getElementById('go').onclick = () => (st.intent === 'online' ? createOnline() : startLocal());
+}
+
+// ---------- local practice ----------
+function startLocal() {
+  const g = GAMES[S.gameId];
+  const n = S.setup.seats;
+  const seats = [{ name: S.name, bot: false }, ...BOT_NAMES.slice(0, n - 1).map((name) => ({ name, bot: true }))];
+  S.mode = 'local';
+  S.seats = seats;
+  S.mySeat = 0;
+  S.isHost = true;
+  S.code = null;
+  S.host = new Host({
+    game: g, seats, cfg: S.setup.cfg, mySeat: 0,
+    onView: (pub, priv, seatsNow) => { S.pub = pub; S.priv = priv; S.seats = seatsNow; rerender(); },
+    onError: toast,
+  });
+  S.screen = 'game';
+  S.host.start();
+}
+
+// ---------- online ----------
+function randomCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  return Array.from({ length: 4 }, () => A[Math.floor(Math.random() * A.length)]).join('');
+}
+
+async function createOnline() {
+  const g = GAMES[S.gameId];
+  try {
+    const n = await getNet();
+    S.uid = await myUid();
+    const seats = Array(S.setup.seats).fill(null);
+    seats[0] = { uid: S.uid, name: S.name, bot: false };
+    let room = null;
+    for (let i = 0; i < 4 && !room; i++) {
+      try { room = await n.createRoom(randomCode(), g.id, S.setup.cfg, seats); }
+      catch (e) { if (!/taken/.test(e.message) || i === 3) throw e; }
+    }
+    await enterRoom(room);
+  } catch (e) { toast('Could not create room: ' + e.message); }
+}
+
+async function joinByCode(code) {
+  try {
+    const n = await getNet();
+    S.uid = await myUid();
+    const room = await n.joinRoom(code, S.name);
+    await enterRoom(room);
+  } catch (e) { toast(e.message); history.replaceState(null, '', location.pathname); }
+}
+
+async function enterRoom(room) {
+  const n = await getNet();
+  S.mode = 'online';
+  S.room = room;
+  S.code = room.code;
+  S.gameId = room.game;
+  S.seats = room.seats;
+  S.isHost = room.host_uid === S.uid;
+  S.mySeat = room.seats.findIndex((s) => s && s.uid === S.uid);
+  history.replaceState(null, '', `${location.pathname}?room=${room.code}`);
+  S.unsub?.();
+  S.unsub = n.subscribe(room.code, {
+    onRoom: onRoomUpdate,
+    onView: (row) => { if (row.seat === S.mySeat) { S.priv = row.view; rerender(); } },
+    onAction: S.isHost ? (row) => S.host?.remote(row) : null,
+  });
+  if (room.status === 'playing') await enterGame(room);
+  else { S.screen = 'lobby'; render(); }
+}
+
+async function enterGame(room) {
+  const n = await getNet();
+  const g = GAMES[room.game];
+  S.screen = 'game';
+  if (S.isHost) {
+    if (!S.host) {
+      S.host = new Host({
+        game: g, code: room.code, net: n, seats: room.seats, cfg: room.cfg, mySeat: S.mySeat,
+        onView: (pub, priv, seatsNow) => { S.pub = pub; S.priv = priv; S.seats = seatsNow; rerender(); },
+        onError: toast,
+      });
+      const full = await n.fetchPrivate(room.code);
+      if (full) await S.host.resume(full);
+      else await S.host.start();
+    }
+  } else {
+    S.pub = room.pub;
+    const v = await n.fetchMyView(room.code);
+    if (v) S.priv = v.view;
+  }
+  render();
+}
+
+function onRoomUpdate(row) {
+  const wasLobby = S.screen === 'lobby';
+  S.room = row;
+  if (!S.host) S.seats = row.seats;
+  S.mySeat = row.seats.findIndex((s) => s && s.uid === S.uid);
+  if (row.status === 'lobby' && S.mySeat < 0 && !S.isHost) {
+    toast('You were removed from the room');
+    leave();
+    return;
+  }
+  if (row.status === 'playing') {
+    if (wasLobby) { enterGame(row); return; }
+    if (!S.isHost) S.pub = row.pub;
+  }
+  rerender();
+}
+
+async function refresh() {
+  if (S.mode !== 'online' || !S.code) return;
+  const n = await getNet();
+  try {
+    const room = await n.fetchRoom(S.code);
+    if (!room) return;
+    if (S.isHost && S.host?.full) {
+      const rows = await n.fetchActions(S.code, S.host.full._lastAction || 0);
+      for (const r of rows) S.host.remote(r);
+      return;
+    }
+    onRoomUpdate(room);
+    if (room.status === 'playing' && !S.isHost) {
+      const v = await n.fetchMyView(S.code);
+      if (v) { S.priv = v.view; rerender(); }
+    }
+  } catch (e) { console.warn(e); }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+setInterval(refresh, 20000);
+
+async function lobbyOp(fn) {
+  const n = await getNet();
+  for (let i = 0; i < 4; i++) {
+    const room = await n.fetchRoom(S.code);
+    const next = fn(JSON.parse(JSON.stringify(room.seats)), { ...room.cfg });
+    if (!next) return;
+    const v = await n.hostSave({ code: S.code, ver: room.ver, seats: next.seats || null, cfg: next.cfg || null });
+    if (v !== -1) return;
+  }
+  toast('Room was busy, try again');
+}
+
+function copyInvite() {
+  const url = `${location.origin}${location.pathname}?room=${S.code}`;
+  navigator.clipboard?.writeText(url).then(() => toast('Invite link copied'), () => prompt('Copy this link', url));
+}
+
+function renderLobby() {
+  const g = GAMES[S.gameId];
+  const room = S.room;
+  const seats = room.seats;
+  const used = new Set(seats.filter(Boolean).map((s) => s.name));
+  const filled = seats.filter(Boolean).length;
+  const seatHTML = seats.map((s, i) => {
+    const t = g.teamOf(i);
+    const teamLbl = t != null ? `<span class="team-dot team${t}">${g.teamNames[t]}</span>` : `<span class="muted">Seat ${i + 1}</span>`;
+    let who = s ? `<b>${esc(s.name)}</b>${s.bot ? ' <span class="tag bot">BOT</span>' : ''}${s.uid === room.host_uid ? ' <span class="tag">host</span>' : ''}${s.uid === S.uid ? ' <span class="muted">(you)</span>' : ''}` : '<span class="muted">Open seat</span>';
+    let ctl = '';
+    if (S.isHost) {
+      if (!s) ctl = `<button class="btn xs" data-addbot="${i}">+ Bot</button>`;
+      else if (s.uid !== S.uid) ctl = `<button class="btn xs" data-remove="${i}">${s.bot ? 'Remove' : 'Kick'}</button>`;
+    }
+    return `<div class="lobby-seat ${S.lobbySel === i ? 'sel' : ''} ${t != null ? 'team' + t : ''}" ${S.isHost ? `data-seat="${i}"` : ''}>${teamLbl}<div class="who">${who}</div>${ctl}</div>`;
+  }).join('');
+  $app.innerHTML = shell(g.name, `
+    <div class="card-panel center">
+      <div class="muted">Room code</div>
+      <div class="room-code">${room.code}</div>
+      <button class="btn" id="invite">Copy invite link</button>
+    </div>
+    <div class="card-panel">
+      <h3>Players (${filled}/${seats.length})</h3>
+      ${S.isHost && g.teamOf(0) != null ? '<p class="muted sm">Teammates sit in alternating seats. Tap two seats to swap them.</p>' : ''}
+      <div class="lobby-seats">${seatHTML}</div>
+    </div>
+    <div class="card-panel">
+      <h3>Settings</h3>
+      ${cfgFieldsHTML(g, room.cfg, !S.isHost)}
+    </div>
+    ${S.isHost ? `<button class="btn primary big" id="start">${filled < seats.length ? 'Fill open seats with bots & start' : 'Start game'}</button>` : '<p class="center muted">Waiting for the host to start…</p>'}
+    <button class="btn ghost" data-rules="${g.id}">Rules</button>
+  `, { back: true });
+  bindNav();
+  document.getElementById('invite').onclick = copyInvite;
+  $app.querySelector('[data-rules]').onclick = () => { S.rulesFor = g.id; render(); };
+  if (!S.isHost) return;
+  $app.querySelectorAll('[data-cfg]').forEach((el) => el.onchange = () => lobbyOp((seats, cfg) => ({ cfg: { ...cfg, [el.dataset.cfg]: JSON.parse(el.value) } })));
+  $app.querySelectorAll('[data-addbot]').forEach((b) => b.onclick = (e) => {
+    e.stopPropagation();
+    const i = +b.dataset.addbot;
+    lobbyOp((seats) => {
+      if (seats[i]) return null;
+      const name = BOT_NAMES.find((n) => !seats.some((s) => s && s.name === n)) || 'Bot';
+      seats[i] = { name, bot: true };
+      return { seats };
+    });
+  });
+  $app.querySelectorAll('[data-remove]').forEach((b) => b.onclick = (e) => {
+    e.stopPropagation();
+    const i = +b.dataset.remove;
+    lobbyOp((seats) => { seats[i] = null; return { seats }; });
+  });
+  $app.querySelectorAll('[data-seat]').forEach((el) => el.onclick = () => {
+    const i = +el.dataset.seat;
+    if (S.lobbySel == null) { S.lobbySel = i; render(); return; }
+    const j = S.lobbySel;
+    S.lobbySel = null;
+    if (i === j) { render(); return; }
+    lobbyOp((seats) => { [seats[i], seats[j]] = [seats[j], seats[i]]; return { seats }; });
+  });
+  document.getElementById('start').onclick = async () => {
+    const n = await getNet();
+    const fresh = await n.fetchRoom(S.code);
+    const seatsNow = fresh.seats.map((s) => s);
+    for (let i = 0; i < seatsNow.length; i++) {
+      if (!seatsNow[i]) {
+        const name = BOT_NAMES.find((nm) => !seatsNow.some((s) => s && s.name === nm)) || 'Bot';
+        seatsNow[i] = { name, bot: true };
+      }
+    }
+    S.mySeat = seatsNow.findIndex((s) => s && s.uid === S.uid);
+    S.seats = seatsNow;
+    S.host = new Host({
+      game: g, code: S.code, net: n, seats: seatsNow, cfg: fresh.cfg, mySeat: S.mySeat,
+      onView: (pub, priv, sNow) => { S.pub = pub; S.priv = priv; S.seats = sNow; rerender(); },
+      onError: toast,
+    });
+    S.screen = 'game';
+    await S.host.start();
+  };
+}
+
+// ---------- game ----------
+function send(action) {
+  if (S.host) return S.host.local(action);
+  getNet().then((n) => n.sendAction(S.code, action)).catch((e) => toast('Could not send: ' + e.message));
+}
+
+function renderGame() {
+  const g = GAMES[S.gameId];
+  let root = document.getElementById('game-root');
+  if (!root || root.dataset.game !== g.id) {
+    $app.innerHTML = shell(`${g.name}${S.code ? ` <span class="muted">· ${S.code}</span>` : ''}`, `<div id="game-root" data-game="${g.id}"></div>`, { back: true, menu: true });
+    bindNav();
+    root = document.getElementById('game-root');
+  }
+  if (!S.pub) { root.innerHTML = '<p class="center muted">Loading game…</p>'; return; }
+  g.render(root, { pub: S.pub, priv: S.priv, mySeat: S.mySeat, send, isHost: S.isHost, seats: S.seats });
+}
+
+async function leave() {
+  if (S.mode === 'local') S.host?.stop();
+  if (S.mode === 'online') {
+    S.host?.stop();
+    S.unsub?.();
+    if (S.room?.status === 'lobby' && !S.isHost) { try { await net.leaveRoom(S.code); } catch {} }
+  }
+  Object.assign(S, { screen: 'home', mode: null, code: null, room: null, host: null, unsub: null, pub: null, priv: null, isHost: false, mySeat: null, lobbySel: null, menu: false });
+  history.replaceState(null, '', location.pathname);
+  render();
+}
+
+// ---------- boot ----------
+(async function boot() {
+  render();
+  const code = new URLSearchParams(location.search).get('room');
+  if (code && S.name) await joinByCode(code.toUpperCase());
+  else if (code) toast('Enter your name, then tap Join room');
+})();

@@ -1,0 +1,77 @@
+// Supabase networking layer.
+import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
+
+export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
+  auth: { persistSession: true, storageKey: 'cg-auth' },
+});
+
+let user = null;
+export async function ensureAuth() {
+  if (user) return user;
+  const { data } = await sb.auth.getSession();
+  if (data.session) user = data.session.user;
+  else {
+    const r = await sb.auth.signInAnonymously();
+    if (r.error) throw r.error;
+    user = r.data.user;
+  }
+  return user;
+}
+
+const friendly = (e) => {
+  const m = e?.message || String(e);
+  if (m.includes('room_not_found')) return 'No room with that code.';
+  if (m.includes('room_full')) return 'That room is full.';
+  if (m.includes('game_already_started')) return 'That game already started.';
+  if (m.includes('duplicate key')) return 'Room code taken — try again.';
+  return m;
+};
+const check = (r) => {
+  if (r.error) throw new Error(friendly(r.error));
+  return r.data;
+};
+
+export async function createRoom(code, game, cfg, seats) {
+  return check(await sb.rpc('cg_create_room', { p_code: code, p_game: game, p_cfg: cfg, p_seats: seats }));
+}
+export async function joinRoom(code, name) {
+  return check(await sb.rpc('cg_join_room', { p_code: code, p_name: name }));
+}
+export async function leaveRoom(code) {
+  return check(await sb.rpc('cg_leave_room', { p_code: code }));
+}
+export async function fetchRoom(code) {
+  return check(await sb.from('cg_rooms').select('*').eq('code', code).maybeSingle());
+}
+export async function fetchMyView(code) {
+  const rows = check(await sb.from('cg_hands').select('seat,view').eq('code', code).eq('uid', user.id));
+  return rows?.[0] || null;
+}
+export async function fetchPrivate(code) {
+  const r = check(await sb.from('cg_private').select('full_state').eq('code', code).maybeSingle());
+  return r?.full_state || null;
+}
+export async function fetchActions(code, afterId) {
+  return check(await sb.from('cg_actions').select('*').eq('code', code).gt('id', afterId || 0).order('id'));
+}
+export async function sendAction(code, action) {
+  return check(await sb.from('cg_actions').insert({ code, uid: user.id, action }));
+}
+export async function hostSave({ code, ver = null, seats = null, cfg = null, status = null, pub = null, full = null, hands = null, clear = false }) {
+  const v = check(await sb.rpc('cg_host_save', {
+    p_code: code, p_ver: ver, p_seats: seats, p_cfg: cfg, p_status: status,
+    p_pub: pub, p_full: full, p_hands: hands, p_clear_hands: clear,
+  }));
+  return v;
+}
+
+// Subscribe to room/hand/action changes. Returns an unsubscribe function.
+export function subscribe(code, { onRoom, onView, onAction }) {
+  const ch = sb.channel('cg-' + code + '-' + Math.random().toString(36).slice(2, 7));
+  ch.on('postgres_changes', { event: '*', schema: 'public', table: 'cg_rooms', filter: `code=eq.${code}` }, (p) => p.new && onRoom?.(p.new));
+  ch.on('postgres_changes', { event: '*', schema: 'public', table: 'cg_hands', filter: `code=eq.${code}` }, (p) => p.new && p.new.uid === user.id && onView?.(p.new));
+  if (onAction) ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cg_actions', filter: `code=eq.${code}` }, (p) => onAction(p.new));
+  ch.subscribe();
+  return () => sb.removeChannel(ch);
+}
