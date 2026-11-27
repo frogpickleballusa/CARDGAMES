@@ -1,12 +1,13 @@
 // GONGZHU (拱猪, Chase the Pig) — engine, bot and UI.
-import { deck52, shuffle, suitOf, rankOf, rankVal, cardHTML, backHTML, cardLabel, esc, SUIT_SYM } from '../cards.js';
+import { deck52, shuffle, suitOf, rankOf, rankVal } from '../cards.js';
+import { render } from './gongzhu-ui.js';
 
 const N = 4;
 const HEART_VAL = { A: -50, K: -40, Q: -30, J: -20, T: -10, 9: -10, 8: -10, 7: -10, 6: -10, 5: -10, 4: 0, 3: 0, 2: 0 };
-const SPECIAL = ['AH', 'QS', 'JD', 'TC'];
+export const SPECIAL = ['AH', 'QS', 'JD', 'TC'];
 const isScoring = (c) => suitOf(c) === 'H' || c === 'QS' || c === 'JD' || c === 'TC';
 const SUIT_ORDER = { S: 0, H: 1, C: 2, D: 3 };
-const sortHand = (h) => h.slice().sort((a, b) => SUIT_ORDER[suitOf(a)] - SUIT_ORDER[suitOf(b)] || rankVal(b) - rankVal(a));
+export const sortHand = (h) => h.slice().sort((a, b) => SUIT_ORDER[suitOf(a)] - SUIT_ORDER[suitOf(b)] || rankVal(b) - rankVal(a));
 
 // ---------- scoring ----------
 export function scoreCaptured(cards, exposedList, cfg) {
@@ -294,120 +295,3 @@ function botPlay(f, seat) {
   return best;
 }
 
-// ---------- UI ----------
-let ui = { exposeSel: new Set(), showScores: false };
-
-function seatPos(seat, me) {
-  return ['bottom', 'left', 'top', 'right'][(seat - me + N) % N];
-}
-
-function capturedHTML(cards) {
-  if (!cards.length) return '<span class="muted">—</span>';
-  const sorted = sortHand(cards);
-  const special = sorted.filter((c) => c === 'QS' || c === 'JD' || c === 'TC');
-  const hearts = sorted.filter((c) => suitOf(c) === 'H');
-  const parts = [];
-  for (const c of special) parts.push(`<span class="chip-card ${c === 'JD' ? 'good' : 'bad'}">${cardLabel(c)}</span>`);
-  if (hearts.length) parts.push(`<span class="chip-card red">${hearts.map((c) => cardLabel(c).replace('♥', '')).join(' ')}♥</span>`);
-  return parts.join('');
-}
-
-function render(root, ctx) {
-  const { pub, priv, mySeat, send, isHost, seats } = ctx;
-  const me = mySeat ?? 0;
-  const names = pub.names;
-  const hand = priv?.hand || [];
-  const legal = new Set(priv?.legal || []);
-  const expAll = new Set(pub.exposed.flat());
-
-  const seatBox = (s) => {
-    const pos = seatPos(s, me);
-    const isTurn = pub.phase === 'play' && pub.turn === s;
-    const exp = pub.exposed[s].length ? `<div class="exposed">Exposed: ${pub.exposed[s].map((c) => `<b class="${c === 'JD' ? 'good' : 'bad'}">${cardLabel(c)}</b>`).join(' ')}</div>` : '';
-    const waiting = pub.phase === 'expose' && !pub.exposeDone[s] ? '<span class="tag">deciding…</span>' : '';
-    const bot = seats?.[s]?.bot ? '<span class="tag bot">BOT</span>' : '';
-    return `<div class="gz-seat pos-${pos} ${isTurn ? 'turn' : ''}">
-      <div class="seat-name">${esc(names[s])}${s === me ? ' (you)' : ''} ${bot} ${waiting}</div>
-      <div class="seat-stats"><span>Total <b>${pub.scores[s]}</b></span><span>This hand <b class="${pub.running[s] < 0 ? 'neg' : pub.running[s] > 0 ? 'pos' : ''}">${pub.running[s]}</b></span>${s !== me ? `<span>${pub.counts[s]} card${pub.counts[s] === 1 ? '' : 's'}</span>` : ''}</div>
-      <div class="seat-capt">${capturedHTML(pub.captured[s])}</div>
-      ${exp}
-    </div>`;
-  };
-
-  // center trick
-  let center = '';
-  const trickToShow = pub.trick.length ? pub.trick : pub.lastTrick && pub.phase === 'play' ? pub.lastTrick.cards : [];
-  const done = !pub.trick.length && pub.lastTrick && pub.phase === 'play';
-  center = trickToShow.map((p) => `<div class="tslot t-${seatPos(p.seat, me)} ${done && p.seat === pub.lastTrick.winner ? 'win' : ''}">${cardHTML(p.card, { cls: expAll.has(p.card) ? 'exp' : '' })}</div>`).join('');
-  let status = '';
-  if (pub.phase === 'expose') status = pub.exposeDone[me] ? 'Waiting for others to decide what to expose…' : 'Choose cards to expose';
-  else if (pub.phase === 'play') {
-    if (done && !pub.trick.length) status = `${esc(names[pub.lastTrick.winner])} took the trick`;
-    if (pub.turn === me) status = (status ? status + ' · ' : '') + '<b>Your turn</b>';
-    else if (!done) status = `${esc(names[pub.turn])} is thinking…`;
-  }
-
-  const handHTML = hand.map((c) => {
-    const ok = pub.phase === 'play' && pub.turn === me && legal.has(c);
-    return cardHTML(c, { cls: `${ok ? 'playable' : pub.phase === 'play' && pub.turn === me ? 'dim' : ''} ${expAll.has(c) ? 'exp' : ''}`, attrs: ok ? `data-play="${c}"` : '' });
-  }).join('');
-
-  let modal = '';
-  if (pub.phase === 'expose' && !pub.exposeDone[me]) {
-    const can = hand.filter((c) => SPECIAL.includes(c));
-    modal = `<div class="modal"><div class="modal-box">
-      <h3>Expose cards? (亮牌)</h3>
-      <p class="muted">An exposed card counts double. You can't play it the first time its suit is led unless it's your only card in that suit.</p>
-      ${can.length ? `<div class="expose-row">${can.map((c) => cardHTML(c, { cls: `selectable ${ui.exposeSel.has(c) ? 'sel' : ''}`, attrs: `data-exp="${c}"` })).join('')}</div>` : '<p>You have none of A♥, Q♠, J♦ or 10♣.</p>'}
-      <button class="btn primary" data-act="expose">${ui.exposeSel.size ? `Expose ${ui.exposeSel.size} card${ui.exposeSel.size > 1 ? 's' : ''}` : 'Don’t expose'}</button>
-    </div></div>`;
-  }
-  if (pub.phase === 'handEnd' || pub.phase === 'gameOver') {
-    const r = pub.handResult;
-    const rows = [0, 1, 2, 3].map((s) => `<tr class="${pub.winners?.includes(s) ? 'winner' : ''}"><td>${esc(names[s])}</td><td class="capt">${capturedHTML(r.captured[s])}</td><td class="${r.points[s] < 0 ? 'neg' : r.points[s] > 0 ? 'pos' : ''}">${r.points[s] > 0 ? '+' : ''}${r.points[s]}</td><td><b>${pub.scores[s]}</b></td></tr>`).join('');
-    const over = pub.phase === 'gameOver';
-    modal = `<div class="modal"><div class="modal-box wide">
-      <h3>${over ? `Game over — ${pub.winners.map((w) => esc(names[w])).join(' & ')} win${pub.winners.length > 1 ? '' : 's'}!` : `Hand ${pub.handNo} results`}</h3>
-      <table class="results"><tr><th>Player</th><th>Took</th><th>Hand</th><th>Total</th></tr>${rows}</table>
-      ${over ? (isHost ? '<button class="btn primary" data-act="restart">Play again</button>' : '<p class="muted">Waiting for the host to start a new game.</p>') : '<button class="btn primary" data-act="next">Deal next hand</button>'}
-    </div></div>`;
-  }
-  if (ui.showScores) {
-    const rows = pub.history.map((h, i) => `<tr><td>${i + 1}</td>${h.map((p) => `<td>${p}</td>`).join('')}</tr>`).join('');
-    modal = `<div class="modal" data-act="closeScores"><div class="modal-box wide">
-      <h3>Score sheet</h3>
-      <table class="results"><tr><th>#</th>${names.map((n) => `<th>${esc(n)}</th>`).join('')}</tr>${rows || '<tr><td colspan="5" class="muted">No hands finished yet</td></tr>'}
-      <tr class="total"><td>Total</td>${pub.scores.map((s) => `<td>${s}</td>`).join('')}</tr></table>
-      <button class="btn" data-act="closeScores">Close</button></div></div>`;
-  }
-
-  root.innerHTML = `<div class="gz">
-    <div class="gz-bar"><span>Hand ${pub.handNo} · ends at ${pub.cfg.target}</span><button class="btn sm" data-act="scores">Score sheet</button></div>
-    <div class="gz-table">
-      ${[0, 1, 2, 3].filter((s) => s !== me).map(seatBox).join('')}
-      <div class="gz-center">${center}</div>
-    </div>
-    <div class="gz-status">${status}</div>
-    ${seatBox(me)}
-    <div class="hand">${handHTML}</div>
-    ${modal}
-  </div>`;
-
-  root.onclick = (e) => {
-    const t = e.target.closest('[data-play],[data-exp],[data-act]');
-    if (!t) return;
-    if (t.dataset.play) send({ type: 'play', card: t.dataset.play });
-    else if (t.dataset.exp) {
-      const c = t.dataset.exp;
-      ui.exposeSel.has(c) ? ui.exposeSel.delete(c) : ui.exposeSel.add(c);
-      render(root, ctx);
-    } else {
-      const a = t.dataset.act;
-      if (a === 'expose') { send({ type: 'expose', cards: [...ui.exposeSel] }); ui.exposeSel = new Set(); }
-      else if (a === 'next') send({ type: 'next' });
-      else if (a === 'restart') send({ type: 'restart' });
-      else if (a === 'scores') { ui.showScores = true; render(root, ctx); }
-      else if (a === 'closeScores' && (t.tagName === 'BUTTON' || e.target === t)) { ui.showScores = false; render(root, ctx); }
-    }
-  };
-}
