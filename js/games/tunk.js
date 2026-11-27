@@ -4,6 +4,7 @@ import { val, total, discardKind, pickable, sortHand, allDiscards, ord } from '.
 import { render } from './tunk-ui.js';
 
 const HAND_SIZE = 5;
+const RANKS_ORDER = 'A23456789TJQK';
 
 function dealHand(f) {
   // more than 6 players: add a second deck (its cards get a 'b' suffix so every card is unique)
@@ -17,6 +18,15 @@ function dealHand(f) {
   f.handNo += 1;
   f.turn = (f.starter + f.handNo - 1) % f.n;
   f.phase = 'turn';
+  f.startedBy = f.turn;
+  if (f.cfg.guessFirst) {
+    // Guess the face-down top card: starting with last hand's loser, closest guess goes first.
+    const first = f.lastLoser ?? f.starter;
+    f.guessOrder = Array.from({ length: f.n }, (_, k) => (first + k) % f.n);
+    f.guesses = {};
+    f.phase = 'guess';
+    f.turn = f.guessOrder[0];
+  }
   f.log = [];
   f.handResult = null;
 }
@@ -45,6 +55,11 @@ function endHand(f, reason, caller = null) {
   f.scores = f.scores.map((x, i) => x + points[i]);
   f.history.push(points);
   f.handResult = { reason, caller, outcome, totals, points, hands: f.hands.map((h) => h.slice()) };
+  // "Lost last" = whoever had the most points added this hand (a caught Tunk caller, the deck-out loser, ...).
+  // Ties go to the first such player clockwise from who started the hand.
+  const worst = Math.max(...points);
+  const startedBy = f.startedBy ?? 0;
+  f.lastLoser = Array.from({ length: f.n }, (_, k) => (startedBy + k) % f.n).find((s) => points[s] === worst);
   f.log.push({ t: 'end', reason, caller, outcome });
   const busted = f.scores.map((s, i) => (s >= f.cfg.target ? i : -1)).filter((i) => i >= 0);
   if (busted.length) {
@@ -66,12 +81,14 @@ const game = {
     { key: 'target', label: 'Play to (first to reach it loses)', options: [[300, '300 points'], [200, '200 points'], [100, '100 points'], [500, '500 points']] },
     { key: 'winnerMinus', label: 'Tunk winner', options: [[false, 'Scores 0'], [true, 'Subtracts their own hand total']] },
     { key: 'othersScoreOnCatch', label: 'When a Tunk call is caught', options: [[false, 'Only the caller scores (+50)'], [true, 'Caller +50, others add their hand totals']] },
+    { key: 'guessFirst', label: 'Who goes first?', options: [[true, 'Guess the top card (closest goes first)'], [false, 'Take turns going first']] },
     { key: 'runs', label: 'Runs (straights)', options: [[true, 'On: 3+ in a row, same suit'], [false, 'Off: sets only']] },
   ],
-  defaultCfg: () => ({ target: 300, winnerMinus: false, othersScoreOnCatch: false, runs: true }),
+  defaultCfg: () => ({ target: 300, winnerMinus: false, othersScoreOnCatch: false, runs: true, guessFirst: true }),
   teamOf: () => null,
   rulesHTML: `
     <p><b>2–10 players</b>, 5 cards each. One deck for up to 6 players; a second deck is added for 7 or more. <b>Ace = 1</b>, 2–10 are face value, <b>J/Q/K = 10</b>. You want your hand total as <b>low</b> as possible.</p>
+    <p><b>Who goes first</b> (if “Guess the top card” is on): the first card of the discard pile starts face down. Starting with whoever lost the last hand (the player who got the most points added) and going around the table, everyone guesses its rank (A–K, no repeats). The closest guess goes first, and on a tie the earlier guess wins.</p>
     <p><b>On your turn</b>, do one of these:</p>
     <ul>
       <li><b>Call “Tunk!”</b> at the very start of your turn, before discarding or drawing. Everyone reveals their hand.</li>
@@ -100,6 +117,28 @@ const game = {
       return;
     }
     if (f.turn !== seat) throw new Error('Not your turn');
+    if (a.type === 'guess') {
+      if (f.phase !== 'guess') throw new Error('Not guessing now');
+      const r = String(a.rank || '');
+      if (!RANKS_ORDER.includes(r) || r.length !== 1) throw new Error('Pick a card from A to K');
+      if (Object.values(f.guesses).includes(r)) throw new Error('Someone already guessed that');
+      f.guesses[seat] = r;
+      f.log.push({ t: 'guess', seat, rank: r });
+      const i = f.guessOrder.indexOf(seat);
+      if (i < f.guessOrder.length - 1) { f.turn = f.guessOrder[i + 1]; return; }
+      const up = f.prevGroup.cards[0];
+      const target = ord(up);
+      let best = null, bestD = Infinity;
+      for (const s2 of f.guessOrder) { // earlier guessers win ties
+        const d = Math.abs(ord(f.guesses[s2] + 'S') - target);
+        if (d < bestD) { bestD = d; best = s2; }
+      }
+      f.log.push({ t: 'guessWin', seat: best, card: up, guess: f.guesses[best] });
+      f.turn = best;
+      f.startedBy = best;
+      f.phase = 'turn';
+      return;
+    }
     if (a.type === 'tunk') {
       if (f.phase !== 'turn') throw new Error('You can only call Tunk at the start of your turn');
       f.log.push({ t: 'tunk', seat });
@@ -148,16 +187,17 @@ const game = {
   },
 
   pending(f) {
-    return f.phase === 'turn' || f.phase === 'draw' ? [f.turn] : [];
+    return f.phase === 'turn' || f.phase === 'draw' || f.phase === 'guess' ? [f.turn] : [];
   },
-  botDelay: (f) => (f.phase === 'draw' ? 700 : 1100),
+  botDelay: (f) => (f.phase === 'draw' ? 700 : f.phase === 'guess' ? 900 : (f.log.length && f.log[f.log.length - 1].t === 'guessWin' ? 2200 : 1100)),
   bot: botMove,
 
   publicView(f) {
     return {
       phase: f.phase, names: f.names, n: f.n, scores: f.scores, history: f.history, handNo: f.handNo,
       counts: f.hands.map((h) => h.length), turn: f.turn, deckCount: f.deck.length, pileCount: f.pile,
-      prevGroup: f.prevGroup, curGroup: f.curGroup, log: f.log, handResult: f.handResult,
+      prevGroup: f.phase === 'guess' ? null : f.prevGroup, curGroup: f.curGroup,
+      guessOrder: f.phase === 'guess' ? f.guessOrder : null, guesses: f.guesses || null, log: f.log, handResult: f.handResult,
       winners: f.winners, losers: f.losers, cfg: f.cfg,
     };
   },
@@ -172,6 +212,20 @@ export default game;
 
 // ---------- bots ----------
 function botMove(f, seat) {
+  if (f.phase === 'guess') {
+    // pick the rank that would be closest for the most possible top cards, given the guesses so far
+    const taken = Object.values(f.guesses).map((r) => ord(r + 'S'));
+    let best = null, bestWins = -1;
+    for (const r of RANKS_ORDER) {
+      const g = ord(r + 'S');
+      if (taken.includes(g)) continue;
+      let wins = 0;
+      for (let t = 1; t <= 13; t++) if (taken.every((x) => Math.abs(g - t) < Math.abs(x - t))) wins++;
+      wins += Math.random() * 0.5;
+      if (wins > bestWins) { bestWins = wins; best = r; }
+    }
+    return { type: 'guess', rank: best };
+  }
   const hand = f.hands[seat];
   const mine = total(hand);
   if (f.phase === 'turn') {

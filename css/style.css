@@ -778,3 +778,21 @@ main > *:not(.suit-sky) { position: relative; z-index: 1; }
 @media (prefers-reduced-motion: reduce) { .suit-sky, .art-fish, .art-critter, .art-note, .art-neon, .art-pol, .hand-wave, .shimmer, .enter { animation: none !important; } }
 .tk-ocount { display: inline-block; margin-top: 3px; font-size: .74rem; color: #241a3b; background: var(--gold2, #e8c25b); border-radius: 999px; padding: 0 8px; font-weight: 600; }
 .tk-ocount b { font-size: .85rem; }
+/* tunk: guess who goes first */
+.guess-panel { margin: 10px 0 2px; padding: 12px; border-radius: 16px; background: linear-gradient(#2d2050, #1d1436); border: 1.5px solid var(--gold2, #e8c25b); box-shadow: 0 0 18px rgba(232,194,91,.25); text-align: center; display: flex; flex-direction: column; gap: 8px; animation: popIn .45s cubic-bezier(.2,1.4,.4,1) both; }
+.guess-title { font-family: 'Limelight', 'Fredoka', sans-serif; font-size: 1.35rem; color: var(--gold2, #e8c25b); letter-spacing: 1px; }
+.guess-panel .hint { font-size: .85rem; color: #d8c9f2; }
+.gchips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.gchip { font-size: .78rem; padding: 2px 10px; border-radius: 999px; background: rgba(255,255,255,.08); color: #efe6ff; }
+.gchip.now { background: rgba(255,95,162,.25); box-shadow: 0 0 0 1.5px var(--neon, #ff5fa2); }
+.rank-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.rank-btn { font: 600 1.05rem 'Fredoka', sans-serif; aspect-ratio: 5 / 7; border-radius: 8px; border: none; background: #fffdf7; color: #1d1d1d; box-shadow: 0 3px 6px rgba(0,0,0,.4); cursor: pointer; transition: transform .15s; }
+.rank-btn:hover { transform: translateY(-4px); box-shadow: 0 0 0 3px var(--neon, #ff5fa2), 0 6px 10px rgba(0,0,0,.4); }
+.rank-btn:disabled { opacity: .3; cursor: default; transform: none; box-shadow: none; text-decoration: line-through; }
+.pc-slot.mystery { position: relative; animation: wobble 2.2s ease-in-out infinite; }
+.pc-slot.mystery .q { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font: 700 2rem 'Fredoka', sans-serif; color: #ffe29a; text-shadow: 0 2px 6px rgba(0,0,0,.6); }
+@keyframes wobble { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+.a-flipin { animation: flipin .7s cubic-bezier(.2,1.2,.4,1) both; }
+@keyframes flipin { 0% { transform: perspective(500px) rotateY(180deg) scale(1.2); filter: brightness(.3); } 50% { filter: brightness(.3); } 51% { filter: none; } 100% { transform: none; } }
+.guess-chip { display: inline-block; margin-top: 3px; margin-left: 3px; font-size: .74rem; font-weight: 600; color: #fff; background: rgba(255,95,162,.35); border-radius: 999px; padding: 0 8px; }
+.first-badge { font: 600 1rem 'Fredoka', sans-serif; color: #241a3b; background: var(--gold2, #e8c25b); padding: 4px 12px; border-radius: 999px; box-shadow: 0 0 16px rgba(232,194,91,.8); white-space: nowrap; }

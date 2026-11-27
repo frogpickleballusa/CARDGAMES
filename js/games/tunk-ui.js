@@ -5,6 +5,8 @@ import { total, discardKind, pickable } from './tunk-rules.js';
 
 let ui = { sel: new Set(), order: [], prevLog: 0, prevHand: null, queue: [], rects: {}, showScores: false };
 const initials = (n) => n.replace(/bot$/i, '').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
+const rankTxt = (r) => (r === 'T' ? '10' : r);
+const RANK_LIST = ['A', '2', '3', '4', '5', '6', '7', '8', '9', 'T', 'J', 'Q', 'K'];
 const KIND_LABEL = { single: 'one card', book: 'a set', run: 'a run' };
 
 function describe(e, names, me) {
@@ -12,6 +14,8 @@ function describe(e, names, me) {
   if (e.t === 'discard') return `${nm(e.seat)} discarded ${e.cards.length > 1 ? KIND_LABEL[e.kind] + ': ' : ''}${e.cards.map((c) => `<span class="cardref ${'HD'.includes(c[1]) ? 'red' : ''}">${c[0] === 'T' ? '10' : c[0]}${{ C: '♣', D: '♦', H: '♥', S: '♠' }[c[1]]}</span>`).join(' ')}`;
   if (e.t === 'draw') return e.from === 'pile' ? `${nm(e.seat)} picked up <span class="cardref ${'HD'.includes(e.card[1]) ? 'red' : ''}">${e.card[0] === 'T' ? '10' : e.card[0]}${{ C: '♣', D: '♦', H: '♥', S: '♠' }[e.card[1]]}</span>` : `${nm(e.seat)} drew from the deck`;
   if (e.t === 'tunk') return `${nm(e.seat)} called <b class="neon">TUNK!</b>`;
+  if (e.t === 'guess') return `${nm(e.seat)} guessed <b>${rankTxt(e.rank)}</b>`;
+  if (e.t === 'guessWin') return `The top card was <span class="cardref ${'HD'.includes(e.card[1]) ? 'red' : ''}">${rankTxt(e.card[0])}${{ C: '♣', D: '♦', H: '♥', S: '♠' }[e.card[1]]}</span>. ${nm(e.seat)} guessed ${rankTxt(e.guess)} and ${e.seat === me ? 'go' : 'goes'} first!`;
   return '';
 }
 
@@ -26,6 +30,7 @@ function detect(pub, priv, me) {
     if (e.t === 'discard') ui.queue.push({ t: 'discard', seat: e.seat, cards: e.cards });
     if (e.t === 'draw') ui.queue.push({ t: 'draw', seat: e.seat, card: e.card });
     if (e.t === 'tunk') { ui.queue.push({ t: 'stamp', seat: e.seat, text: 'TUNK!' }); mark('stamp'); }
+    if (e.t === 'guessWin') { mark('reveal'); ui.queue.push({ t: 'first', seat: e.seat }); }
     if (e.t === 'end' && e.reason === 'deck') { ui.queue.push({ t: 'stamp', seat: null, text: 'Deck’s out!' }); mark('stamp'); }
   }
   const hand = priv?.hand || [];
@@ -70,6 +75,8 @@ function runQueue(root, me) {
           { transform: `translate(${x}px, ${y - 10}px) scale(1) rotate(-8deg)`, opacity: 0 },
         ],
       }));
+    } else if (e.t === 'first') {
+      later(() => popAt(seatEl(e.seat), '<div class="first-badge">🎯 Goes first!</div>', { duration: 1800, offsetY: -10 }), 700);
     } else if (e.t === 'pts') {
       later(() => popAt(seatEl(e.seat), `<span class="pts-float ${e.v > 0 ? 'neg' : 'pos'}">${e.v > 0 ? '+' : ''}${e.v}</span>`, {
         duration: 1600, keyframes: (x, y) => [
@@ -90,11 +97,13 @@ export function render(root, ctx) {
   ui.ctx = ctx;
   if (root.querySelector('.tk-hand')) captureRects(root);
   detect(pub, priv, me);
-  const myTurn = pub.turn === me && (pub.phase === 'turn' || pub.phase === 'draw');
+  const myTurn = pub.turn === me && (pub.phase === 'turn' || pub.phase === 'draw' || pub.phase === 'guess');
 
+  // guesses stay visible until the first discard of the hand
+  const showGuesses = pub.guesses && !pub.log.some((e) => e.t === 'discard' || e.t === 'tunk');
   // ---- opponents ----
   const opp = (s) => {
-    const isTurn = pub.turn === s && (pub.phase === 'turn' || pub.phase === 'draw');
+    const isTurn = pub.turn === s && (pub.phase === 'turn' || pub.phase === 'draw' || pub.phase === 'guess');
     const n = pub.counts[s];
     const backs = Array.from({ length: n }, (_, i) => `<i style="--k:${i - (n - 1) / 2}"></i>`).join('');
     return `<div class="tk-opp ${isTurn ? 'turn' : ''}" data-seat="${s}">
@@ -102,6 +111,7 @@ export function render(root, ctx) {
       <div class="tk-oname">${esc(names[s])}${seats?.[s]?.bot ? ' <span class="bot-dot">🤖</span>' : ''}</div>
       <div class="tk-ofan">${backs}</div>
       <div class="tk-ocount"><b>${n}</b> card${n === 1 ? '' : 's'}</div>
+      ${showGuesses && pub.guesses[s] ? `<div class="guess-chip">🎯 ${rankTxt(pub.guesses[s])}</div>` : ''}
       <div class="tk-oscore">${pub.scores[s]} pts</div>
     </div>`;
   };
@@ -111,16 +121,18 @@ export function render(root, ctx) {
   const myDraw = pub.turn === me && pub.phase === 'draw';
   const picks = new Set(myDraw ? pickable(pub.prevGroup) : []);
   const prevCards = pub.prevGroup?.cards || [];
-  const prevWho = pub.prevGroup?.seat == null ? 'Starting card' : pub.prevGroup.seat === me ? 'Your last discard' : `${esc(names[pub.prevGroup.seat])}’s discard`;
+  const guessing = pub.phase === 'guess';
+  const prevWho = pub.phase === 'guess' ? 'face down until everyone guesses' : pub.prevGroup?.seat == null ? 'Starting card' : pub.prevGroup.seat === me ? 'Your last discard' : `${esc(names[pub.prevGroup.seat])}’s discard`;
   const deckStack = Array.from({ length: Math.min(4, Math.ceil(pub.deckCount / 10)) }, (_, i) => `<div class="stk" style="--i:${i}">${backHTML()}</div>`).join('');
   const table = `<div class="tk-table">
     <button class="tk-deck ${myDraw ? 'can' : ''}" ${myDraw ? 'data-draw="deck"' : ''}><div class="stack">${deckStack}</div><span>${pub.deckCount} left</span>${myDraw ? '<b class="tap">Draw</b>' : ''}</button>
     <div class="tk-pile">
       <div class="tk-plabel">${pub.phase === 'draw' && pub.turn !== me ? 'They may pick up the top card' : myDraw ? 'Or pick up the top card' : 'Discard pile'} · <span class="muted">${prevWho}</span></div>
-      <div class="tk-pcards stacked">${prevCards.map((c, i) => {
+      <div class="tk-pcards stacked">${guessing ? `<div class="pc-slot pc-top mystery">${backHTML()}<span class="q">?</span></div>` : ''}${prevCards.map((c, i) => {
         const isTop = i === prevCards.length - 1;
-        return `<div class="pc-slot ${isTop ? 'pc-top' : 'pc-under'}">${cardHTML(c, { cls: picks.has(c) ? 'pickable' : myDraw ? 'dim' : '', attrs: picks.has(c) ? `data-draw="pile" data-card="${c}"` : '' })}${isTop && prevCards.length > 1 ? '<span class="top-tag">top</span>' : ''}</div>`;
-      }).join('') || '<span class="muted sm">—</span>'}</div>
+        const rv = fx('reveal', 'a-flipin', 700);
+        return `<div class="pc-slot ${isTop ? 'pc-top' : 'pc-under'} ${prevCards.length === 1 && pub.prevGroup.seat == null ? rv.c : ''}" style="${prevCards.length === 1 && pub.prevGroup.seat == null ? rv.s : ''}">${cardHTML(c, { cls: picks.has(c) ? 'pickable' : myDraw ? 'dim' : '', attrs: picks.has(c) ? `data-draw="pile" data-card="${c}"` : '' })}${isTop && prevCards.length > 1 ? '<span class="top-tag">top</span>' : ''}</div>`;
+      }).join('') || (guessing ? '' : '<span class="muted sm">—</span>')}</div>
       ${pub.curGroup ? `<div class="just"><span class="muted sm">${pub.curGroup.seat === me ? 'You' : esc(names[pub.curGroup.seat])} just discarded</span><div class="row">${pub.curGroup.cards.map((c) => cardHTML(c, { small: true })).join('')}</div></div>` : ''}
     </div>
   </div>`;
@@ -137,7 +149,17 @@ export function render(root, ctx) {
   const kind = discardKind(sel, pub.cfg);
   const topCard = ui.order[ui.order.length - 1];
   let controls = '';
-  if (pub.turn === me && pub.phase === 'turn') {
+  if (guessing) {
+    const taken = new Set(Object.values(pub.guesses || {}));
+    const order = pub.guessOrder || [];
+    const chips = order.map((s) => `<span class="gchip ${s === pub.turn ? 'now' : ''}">${s === me ? 'You' : esc(names[s])}: <b>${pub.guesses[s] ? rankTxt(pub.guesses[s]) : s === pub.turn ? '…' : '–'}</b></span>`).join('');
+    controls = `<div class="guess-panel">
+      <div class="guess-title">🎯 Guess the top card!</div>
+      <div class="hint">Closest rank goes first. ${order[0] == null ? '' : pub.handNo > 1 ? `${order[0] === me ? 'You lost last hand, so you guess' : `<b>${esc(names[order[0]])}</b> lost last hand and guesses`} first.` : `${order[0] === me ? 'You guess' : `<b>${esc(names[order[0]])}</b> guesses`} first.`}</div>
+      <div class="gchips">${chips}</div>
+      ${pub.turn === me ? `<div class="rank-grid">${RANK_LIST.map((r) => `<button class="rank-btn" ${taken.has(r) ? 'disabled' : `data-guess="${r}"`}>${rankTxt(r)}</button>`).join('')}</div>` : `<div class="hint">Waiting for <b>${esc(names[pub.turn])}</b> to guess…</div>`}
+    </div>`;
+  } else if (pub.turn === me && pub.phase === 'turn') {
     controls = `<div class="tk-controls">
       <button class="btn tunk-btn" data-act="tunk">TUNK!</button>
       <button class="btn primary" data-act="discard" ${kind ? '' : 'disabled'}>${kind ? `Discard ${KIND_LABEL[kind]}` : sel.length ? 'Not a valid discard' : 'Select card(s) to discard'}</button>
@@ -206,7 +228,7 @@ export function render(root, ctx) {
     ${table}
     <div class="tk-banner ${ban.c}" style="${ban.s}">${bannerTxt}</div>
     <div class="tk-me ${myTurn ? 'turn' : ''}" data-seat="${me}"><span class="tk-av">${esc(initials(names[me]))}</span><div><b>${esc(names[me])}</b> <span class="muted">· ${pub.scores[me]} pts</span></div>
-      <div class="tk-total"><small>Your hand · ${hand.length} card${hand.length === 1 ? '' : 's'}</small><b>${myTotal}</b></div></div>
+      ${showGuesses && pub.guesses[me] ? `<span class="guess-chip">🎯 ${rankTxt(pub.guesses[me])}</span>` : ''}<div class="tk-total"><small>Your hand · ${hand.length} card${hand.length === 1 ? '' : 's'}</small><b>${myTotal}</b></div></div>
     ${controls}
     <div class="hand tk-hand">${handHTML}</div>`;
   const host = root.querySelector('.tk-modal-host');
@@ -214,9 +236,10 @@ export function render(root, ctx) {
   runQueue(root, me);
 
   root.onclick = (e) => {
-    const t = e.target.closest('[data-pick],[data-draw],[data-act]');
+    const t = e.target.closest('[data-pick],[data-draw],[data-act],[data-guess]');
     if (!t || t.disabled) return;
     const d = t.dataset;
+    if (d.guess) { send({ type: 'guess', rank: d.guess }); return; }
     if (d.pick) {
       if (ui.sel.has(d.pick)) { ui.sel.delete(d.pick); ui.order = ui.order.filter((c) => c !== d.pick); }
       else { ui.sel.add(d.pick); ui.order.push(d.pick); }
