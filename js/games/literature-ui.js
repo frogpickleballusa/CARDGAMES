@@ -14,12 +14,12 @@ const SPINE = { S: ['#3b4f7a', '#24324f'], H: ['#a23b4b', '#6e2230'], C: ['#3f7a
 const spineColor = (id) => (id === '8J' ? SPINE['8J'] : SPINE[id[0]])[id[1] === 'L' ? 0 : 1];
 
 // ---- original tropical fish ----
-const PALETTE = [
+export const PALETTE = [
   [['#ff7a59', '#ffd166'], ['#ff5d8f', '#ffc2d4'], ['#ffa62b', '#ff6b35'], ['#f94144', '#f9c74f']], // coral
   [['#2bb3b1', '#b8f2ef'], ['#4361ee', '#4cc9f0'], ['#8f4fd8', '#d4a5ff'], ['#06d6a0', '#118ab2']], // lagoon
 ];
 const fishColors = (s) => PALETTE[team(s)][Math.floor(s / 2) % 4];
-function fishSVG([c1, c2], cls = '') {
+export function fishSVG([c1, c2], cls = '') {
   return `<svg class="fish ${cls}" viewBox="0 0 66 42"><path d="M49 21 63 8c-1.5 4-2 8.6-1.2 13 -.8 4.4-.3 9 1.2 13z" fill="${c2}"/>
   <path d="M20 8c5-7 15-8 21-2l-4 5z" fill="${c2}"/><path d="M24 34c3 5 9 6 13 3l-5-4z" fill="${c2}"/>
   <ellipse cx="29" cy="21" rx="23" ry="14.5" fill="${c1}"/>

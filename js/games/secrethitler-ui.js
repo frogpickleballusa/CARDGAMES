@@ -39,7 +39,7 @@ function fx(key, cls, dur, delay = 0) {
 
 let ui = { showRole: false, pickTarget: null, seenInv: 0, tab: 'log', prev: null };
 
-function policyCard(p, { cls = '', style = '', attrs = '' } = {}) {
+export function policyCard(p, { cls = '', style = '', attrs = '' } = {}) {
   const lib = p === 'L';
   return `<div class="pol ${lib ? 'lib' : 'fas'} ${cls}" style="${style}" ${attrs}><div class="pol-in">
     <i class="pol-ic">${icon(lib ? 'dove' : 'skull')}</i><b>${lib ? 'LIBERAL' : 'FASCIST'}</b><small>POLICY</small><span class="pol-lines"></span></div></div>`;

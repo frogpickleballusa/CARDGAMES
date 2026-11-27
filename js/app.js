@@ -3,7 +3,10 @@ import literature from './games/literature.js';
 import secrethitler from './games/secrethitler.js';
 import tunk from './games/tunk.js';
 import { Host } from './host.js';
-import { esc } from './cards.js';
+import { esc, cardHTML } from './cards.js';
+import { PIG, LAMB } from './games/gongzhu-ui.js';
+import { fishSVG, PALETTE } from './games/literature-ui.js';
+import { policyCard } from './games/secrethitler-ui.js';
 
 // ---- Add new games here ----
 const GAMES = { gongzhu, literature, secrethitler, tunk };
@@ -105,29 +108,75 @@ function bindNav() {
 }
 
 // ---------- home ----------
+// Little illustrations for each game's card on the home screen (all original artwork).
+const TILE_ART = {
+  gongzhu: () => `<div class="art-gz"><span class="art-card c1">${cardHTML('QS', { small: true })}</span><span class="art-card c2">${cardHTML('JD', { small: true })}</span>
+    <span class="art-critter pig">${PIG}</span><span class="art-critter lamb">${LAMB}</span></div>`,
+  literature: () => `<div class="art-lit"><div class="art-shelf">${['#3b4f7a', '#a23b4b', '#3f7a4f', '#c9862f', '#6b4c9a'].map((c, i) => `<i style="--c:${c};--h:${[52, 44, 56, 48, 40][i]}px"></i>`).join('')}</div>
+    <span class="art-fish f1">${fishSVG(PALETTE[0][0])}</span><span class="art-fish f2">${fishSVG(PALETTE[1][1])}</span><span class="art-bub"><i></i><i></i><i></i></span></div>`,
+  secrethitler: () => `<div class="art-sh"><span class="art-pol p1">${policyCard('L')}</span><span class="art-pol p2">${policyCard('F')}</span>
+    <span class="art-ballot ja">JA!</span><span class="art-ballot nein">NEIN</span></div>`,
+  tunk: () => `<div class="art-tk"><span class="art-neon">TUNK!</span><span class="art-fan">${['AH', '2S', '3D'].map((c, i) => `<span style="--k:${i - 1}">${cardHTML(c, { small: true })}</span>`).join('')}</span><span class="art-note">♪</span><span class="art-note n2">♫</span></div>`,
+};
+const playersText = (g) => (g.seatOptions.length > 1 ? `${g.seatOptions[0]}–${g.seatOptions[g.seatOptions.length - 1]} players` : `${g.seatOptions[0]} players`);
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; if (S.screen === 'home') render(); });
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent);
+
 function renderHome() {
   const params = new URLSearchParams(location.search);
   const pending = params.get('room') || '';
+  const enter = !S.homeAnimated;
+  S.homeAnimated = true;
+  const suits = Array.from({ length: 16 }, (_, i) => `<span style="--x:${(i * 61) % 100}%;--d:${(i * 1.7) % 14}s;--t:${12 + (i % 5) * 3}s;--s:${0.8 + (i % 4) * 0.35}" class="${i % 2 ? 'red' : ''}">${'♠♥♣♦'[i % 4]}</span>`).join('');
+  let install = '';
+  if (!isStandalone()) {
+    if (installEvt) install = '<button class="btn install-btn" id="installBtn">📲 Install the Card Night app</button>';
+    else if (isIOS()) install = '<p class="install-tip">📲 Get the app: tap <b>Share</b> → <b>Add to Home Screen</b></p>';
+  }
   $app.innerHTML = shell('', `
-    <section class="hero"><img src="icons/logo.svg" alt="Card Night logo" class="hero-logo"><h1>Card Night</h1><p class="muted">Pick a game, invite your friends, and let bots fill any empty seats.</p></section>
-    <div class="field"><label>Your name</label><input id="name" maxlength="20" value="${esc(S.name)}" placeholder="e.g. Sunny"></div>
-    <div class="join-box">
-      <input id="code" maxlength="6" placeholder="ROOM CODE" value="${esc(pending.toUpperCase())}" autocapitalize="characters">
-      <button class="btn primary" id="joinBtn">Join room</button>
+    <div class="suit-sky" aria-hidden="true">${suits}</div>
+    <section class="hero ${enter ? 'enter' : ''}">
+      <img src="icons/logo.svg" alt="Card Night logo" class="hero-logo" id="heroLogo">
+      <h1 class="shimmer">Card Night</h1>
+      <p class="tagline">Pick a game, invite your friends, and let bots fill any empty seats.</p>
+    </section>
+    <div class="welcome ${enter ? 'enter' : ''}" style="--i:1">
+      <div class="welcome-top"><span class="wave">${S.name ? `Hi, <b>${esc(S.name)}</b>!` : 'Hi there!'}</span> <span class="hand-wave">👋</span></div>
+      <div class="field"><label>Your name</label><input id="name" maxlength="20" value="${esc(S.name)}" placeholder="e.g. Sunny"></div>
+      <div class="join-box">
+        <input id="code" maxlength="6" placeholder="ROOM CODE" value="${esc(pending.toUpperCase())}" autocapitalize="characters">
+        <button class="btn primary" id="joinBtn">Join room</button>
+      </div>
+      ${install}
     </div>
-    <div class="tiles">${Object.values(GAMES).map((g) => `
-      <div class="tile tile-${g.id}">
-        <div class="tile-head"><h2>${g.name}</h2><span class="muted">${g.subtitle}</span></div>
-        <p>${g.blurb}</p>
-        <div class="row wrap">
-          <button class="btn primary" data-new="${g.id}">Create room</button>
-          <button class="btn" data-practice="${g.id}">Practice vs bots</button>
-          <button class="btn ghost" data-rules="${g.id}">Rules</button>
+    <h2 class="section-title ${enter ? 'enter' : ''}" style="--i:2">Choose a game</h2>
+    <div class="tiles2">${Object.values(GAMES).map((g, i) => `
+      <div class="tile2 t-${g.id} ${enter ? 'enter' : ''}" style="--i:${i + 3}">
+        <div class="tile-art">${TILE_ART[g.id] ? TILE_ART[g.id]() : ''}</div>
+        <div class="tile-body">
+          <div class="tile-head"><h2>${g.name}</h2><span class="sub">${g.subtitle}</span></div>
+          <p>${g.blurb}</p>
+          <div class="tile-meta"><span>👥 ${playersText(g)}</span><span>🤖 bots welcome</span></div>
+          <div class="row wrap">
+            <button class="btn primary" data-new="${g.id}">Create room</button>
+            <button class="btn" data-practice="${g.id}">Practice</button>
+            <button class="btn ghost" data-rules="${g.id}">Rules</button>
+          </div>
         </div>
       </div>`).join('')}
-    </div>`);
+    </div>
+    <p class="footer-note">Made for game night 🃏</p>`);
+  const logo = document.getElementById('heroLogo');
+  logo.onclick = () => { logo.classList.remove('boing'); void logo.offsetWidth; logo.classList.add('boing'); };
+  const ib = document.getElementById('installBtn');
+  if (ib) ib.onclick = async () => { installEvt.prompt(); await installEvt.userChoice.catch(() => {}); installEvt = null; render(); };
   const nameEl = document.getElementById('name');
-  nameEl.oninput = () => { S.name = nameEl.value.trim(); localStorage.setItem('cg-name', S.name); };
+  nameEl.oninput = () => {
+    S.name = nameEl.value.trim(); localStorage.setItem('cg-name', S.name);
+    const w = $app.querySelector('.wave'); if (w) w.innerHTML = S.name ? `Hi, <b>${esc(S.name)}</b>!` : 'Hi there!';
+  };
   const needName = () => {
     if (!S.name) { toast('Enter your name first'); nameEl.focus(); return true; }
     return false;

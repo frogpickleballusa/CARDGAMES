@@ -8,11 +8,11 @@ const SUIT_ORDER = { S: 0, H: 1, C: 2, D: 3 };
 const sortHand = (h) => h.slice().sort((a, b) => SUIT_ORDER[suitOf(a)] - SUIT_ORDER[suitOf(b)] || rankVal(b) - rankVal(a));
 
 // ---- original cartoon critters ----
-const PIG = `<svg viewBox="0 0 64 64" class="critter-svg"><path d="M13 22 10 6l14 10z" fill="#f2879f"/><path d="M51 22 54 6 40 16z" fill="#f2879f"/>
+export const PIG = `<svg viewBox="0 0 64 64" class="critter-svg"><path d="M13 22 10 6l14 10z" fill="#f2879f"/><path d="M51 22 54 6 40 16z" fill="#f2879f"/>
 <ellipse cx="32" cy="36" rx="23" ry="20" fill="#f9b3c2"/><circle cx="16" cy="42" r="4" fill="#ff7f9d" opacity=".45"/><circle cx="48" cy="42" r="4" fill="#ff7f9d" opacity=".45"/>
 <circle cx="23.5" cy="31" r="3.2" fill="#3b2a2a"/><circle cx="40.5" cy="31" r="3.2" fill="#3b2a2a"/><circle cx="24.6" cy="29.8" r="1" fill="#fff"/><circle cx="41.6" cy="29.8" r="1" fill="#fff"/>
 <ellipse cx="32" cy="43" rx="9.5" ry="7" fill="#f2879f"/><ellipse cx="28.6" cy="43" rx="2" ry="2.8" fill="#b2506a"/><ellipse cx="35.4" cy="43" rx="2" ry="2.8" fill="#b2506a"/></svg>`;
-const LAMB = `<svg viewBox="0 0 64 64" class="critter-svg"><g fill="#fff" stroke="#e5ddd0" stroke-width="1.2">
+export const LAMB = `<svg viewBox="0 0 64 64" class="critter-svg"><g fill="#fff" stroke="#e5ddd0" stroke-width="1.2">
 <circle cx="19" cy="22" r="9"/><circle cx="32" cy="15" r="10"/><circle cx="45" cy="22" r="9"/><circle cx="14" cy="35" r="9"/><circle cx="50" cy="35" r="9"/><circle cx="22" cy="47" r="9"/><circle cx="42" cy="47" r="9"/><circle cx="32" cy="33" r="17"/></g>
 <ellipse cx="16" cy="35" rx="7" ry="3.4" fill="#3d3532" transform="rotate(-25 16 35)"/><ellipse cx="48" cy="35" rx="7" ry="3.4" fill="#3d3532" transform="rotate(25 48 35)"/>
 <ellipse cx="32" cy="39" rx="11" ry="13" fill="#3d3532"/><circle cx="32" cy="25" r="6.5" fill="#fff"/>
