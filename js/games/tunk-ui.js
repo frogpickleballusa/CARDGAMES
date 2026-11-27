@@ -101,6 +101,7 @@ export function render(root, ctx) {
       <div class="tk-av">${esc(initials(names[s]))}${isTurn ? '<span class="thinking-dots"><i></i><i></i><i></i></span>' : ''}</div>
       <div class="tk-oname">${esc(names[s])}${seats?.[s]?.bot ? ' <span class="bot-dot">🤖</span>' : ''}</div>
       <div class="tk-ofan">${backs}</div>
+      <div class="tk-ocount"><b>${n}</b> card${n === 1 ? '' : 's'}</div>
       <div class="tk-oscore">${pub.scores[s]} pts</div>
     </div>`;
   };
@@ -205,7 +206,7 @@ export function render(root, ctx) {
     ${table}
     <div class="tk-banner ${ban.c}" style="${ban.s}">${bannerTxt}</div>
     <div class="tk-me ${myTurn ? 'turn' : ''}" data-seat="${me}"><span class="tk-av">${esc(initials(names[me]))}</span><div><b>${esc(names[me])}</b> <span class="muted">· ${pub.scores[me]} pts</span></div>
-      <div class="tk-total"><small>Your hand</small><b>${myTotal}</b></div></div>
+      <div class="tk-total"><small>Your hand · ${hand.length} card${hand.length === 1 ? '' : 's'}</small><b>${myTotal}</b></div></div>
     ${controls}
     <div class="hand tk-hand">${handHTML}</div>`;
   const host = root.querySelector('.tk-modal-host');

@@ -7,12 +7,10 @@ export const ord = (c) => ORDER.indexOf(c[0]) + 1; // A=1 … K=13 (ace low only
 
 // What kind of discard is this? 'single' | 'book' | 'run' | null (not allowed)
 // Sets are 2–4 of a kind; runs (3+ in a row, same suit, ace low) only when cfg.runs is on.
-// With two decks a set can hold up to 8 cards of a rank.
 export function discardKind(cards, cfg = {}) {
   if (!cards || !cards.length) return null;
   if (cards.length === 1) return 'single';
-  const maxBook = cfg.decks > 1 ? 8 : 4;
-  if (new Set(cards.map((c) => c[0])).size === 1 && cards.length >= 2 && cards.length <= maxBook) return 'book';
+  if (new Set(cards.map((c) => c[0])).size === 1 && cards.length >= 2 && cards.length <= 4) return 'book';
   if (cfg.runs !== false && cards.length >= 3 && new Set(cards.map((c) => c[1])).size === 1) {
     const o = cards.map(ord).sort((a, b) => a - b);
     if (o.every((x, i) => i === 0 || x === o[i - 1] + 1)) return 'run';
@@ -41,7 +39,7 @@ export function allDiscards(hand, cfg = {}) {
       const n = cs.length;
       for (let m = 1; m < 1 << n; m++) {
         const sub = cs.filter((_, i) => m & (1 << i));
-        if (sub.length >= 2) out.push(sub);
+        if (sub.length >= 2 && sub.length <= 4) out.push(sub);
       }
     }
   }

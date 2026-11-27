@@ -776,3 +776,5 @@ main > *:not(.suit-sky) { position: relative; z-index: 1; }
 @keyframes note { 0% { transform: translateY(8px); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(-26px) rotate(15deg); opacity: 0; } }
 .footer-note { text-align: center; color: var(--muted); font-size: .8rem; margin: 24px 0 0; }
 @media (prefers-reduced-motion: reduce) { .suit-sky, .art-fish, .art-critter, .art-note, .art-neon, .art-pol, .hand-wave, .shimmer, .enter { animation: none !important; } }
+.tk-ocount { display: inline-block; margin-top: 3px; font-size: .74rem; color: #241a3b; background: var(--gold2, #e8c25b); border-radius: 999px; padding: 0 8px; font-weight: 600; }
+.tk-ocount b { font-size: .85rem; }
