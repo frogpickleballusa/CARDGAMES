@@ -79,11 +79,15 @@ export class Host {
   scheduleBots() {
     clearTimeout(this.botTimer);
     if (!this.full) return;
-    const pend = this.game.pending(this.full).filter((s) => this.seats[s]?.bot);
-    if (!pend.length) return;
+    const botSeat = () => {
+      const req = this.game.pending(this.full).find((x) => this.seats[x]?.bot);
+      if (req != null) return req;
+      return (this.game.optional?.(this.full) || []).find((x) => this.seats[x]?.bot);
+    };
+    if (botSeat() == null) return;
     const delay = this.game.botDelay ? this.game.botDelay(this.full) : 800;
     this.botTimer = setTimeout(() => this.enqueue(async () => {
-      const s = this.game.pending(this.full).find((x) => this.seats[x]?.bot);
+      const s = botSeat();
       if (s == null) return;
       const a = this.game.bot(this.full, s);
       try { this.game.act(this.full, s, a); } catch (e) { console.error('bot error', e, a); return; }

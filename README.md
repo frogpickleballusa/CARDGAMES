@@ -5,6 +5,7 @@ A multi-game card web app. Players pick a game on the home screen, create or joi
 Games:
 - **Gongzhu** (拱猪, Chase the Pig): 4 players
 - **Literature** (Fish): 6 or 8 players, 2 teams
+- **Secret Hitler**: 5–10 players, hidden roles, with chat and claim buttons (fan-made, non-commercial; original game CC BY-NC-SA 4.0)
 
 ## How it works
 - It's a static site (no build step), so it works on GitHub Pages as-is.

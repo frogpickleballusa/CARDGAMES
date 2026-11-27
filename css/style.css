@@ -219,3 +219,65 @@ table.results tr.total td { font-weight: 800; }
 
 .btn.on:disabled { opacity: .8; }
 .ask-group .muted.sm { margin-bottom: 8px; }
+
+/* secret hitler */
+.tile-secrethitler::after { content: "🎭"; }
+:root { --lib: #3f8fd8; --fas: #d8503f; }
+.libtxt { color: #7cc0ff; } .fastxt { color: #ff8a73; }
+.sh { padding-bottom: 70px; }
+.boards { display: grid; gap: 6px; margin-bottom: 10px; }
+.board { display: grid; grid-template-columns: 62px 1fr; align-items: center; gap: 6px; padding: 6px; border-radius: 10px; }
+.board.lib { background: rgba(63,143,216,.18); }
+.board.fas { background: rgba(216,80,63,.18); }
+.board .bl { font-weight: 800; font-size: .8rem; text-transform: uppercase; letter-spacing: .5px; }
+.board.lib .bl { color: #7cc0ff; } .board.fas .bl { color: #ff8a73; }
+.slots { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 5px; }
+.slot { height: 40px; border-radius: 6px; border: 2px dashed rgba(255,255,255,.25); display: flex; align-items: center; justify-content: center; font-size: 1.2rem; position: relative; }
+.slot small { font-size: .9rem; opacity: .8; }
+.slot.lib.on { background: var(--lib); border: 2px solid #9fd0ff; }
+.slot.fas.on { background: var(--fas); border: 2px solid #ffb3a7; }
+.slot .hz { position: absolute; inset: auto 3px 3px; height: 3px; background: rgba(255,138,115,.5); border-radius: 2px; }
+.board-meta { display: flex; justify-content: space-between; font-size: .82rem; color: var(--muted); padding: 0 4px; align-items: center; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid var(--muted); margin-left: 3px; vertical-align: middle; }
+.dot.on { background: var(--gold); border-color: var(--gold); }
+.role-card { border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; background: rgba(0,0,0,.3); border: 2px dashed rgba(255,255,255,.25); text-align: center; }
+.role-card.liberal { background: rgba(63,143,216,.3); border: 2px solid var(--lib); }
+.role-card.fascist, .role-card.hitler { background: rgba(216,80,63,.3); border: 2px solid var(--fas); }
+.role-card > div > div { margin: 2px 0; }
+.role-name { font-size: 1.6rem; font-weight: 900; letter-spacing: 1px; }
+.sh-players { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 7px; }
+.sh-player { background: rgba(0,0,0,.25); border-radius: 10px; padding: 7px; border: 2px solid transparent; font-size: .84rem; min-height: 58px; }
+.sh-player.dead { opacity: .45; }
+.sh-player.clickable { cursor: pointer; background: rgba(255,255,255,.12); animation: pulse 1.6s infinite; }
+.sh-player.sel { outline: 3px solid var(--gold); animation: none; }
+.badges { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 3px; }
+.badge { font-size: .66rem; font-weight: 800; padding: 1px 5px; border-radius: 5px; background: rgba(255,255,255,.15); }
+.badge.pres { background: var(--gold); color: #2a1d00; }
+.badge.chan { background: #e9dcc0; color: #2a1d00; }
+.badge.tl { background: transparent; color: var(--muted); border: 1px solid rgba(255,255,255,.2); }
+.rtag { font-size: .66rem; font-weight: 800; padding: 1px 5px; border-radius: 5px; }
+.rtag.liberal { background: var(--lib); } .rtag.fascist { background: var(--fas); } .rtag.hitler { background: #5a0f0f; border: 1px solid var(--fas); }
+.vm { display: inline-block; margin-top: 4px; font-size: .75rem; font-weight: 800; color: var(--muted); }
+.vm.done { color: var(--pos); } .vm.ja { color: #222; background: #f2f2f2; padding: 1px 6px; border-radius: 5px; } .vm.nein { color: #fff; background: #222; padding: 1px 6px; border-radius: 5px; }
+.sh-panel { background: rgba(0,0,0,.28); border: 1px solid rgba(242,193,78,.4); border-radius: 12px; padding: 12px; margin: 8px 0; display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center; }
+.center-row { justify-content: center; gap: 12px; }
+.vote-btn { font-size: 1.3rem; font-weight: 900; padding: 16px 26px; border-radius: 12px; border: 3px solid transparent; cursor: pointer; }
+.vote-btn.ja { background: #f4f1e8; color: #1d1d1d; } .vote-btn.nein { background: #1d1d1d; color: #f4f1e8; border-color: #444; }
+.vote-btn.sel { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(242,193,78,.4); transform: scale(1.05); }
+.policy { width: 74px; height: 104px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .5px; box-shadow: 0 3px 8px rgba(0,0,0,.4); }
+.policy span { font-size: 1.8rem; }
+.policy.lib { background: var(--lib); border: 3px solid #9fd0ff; }
+.policy.fas { background: var(--fas); border: 3px solid #ffb3a7; }
+.policy.clickable { cursor: pointer; transition: transform .12s; }
+.policy.clickable:hover, .policy.clickable:active { transform: translateY(-6px); }
+.pc { display: inline-block; width: 18px; text-align: center; border-radius: 4px; font-weight: 900; font-size: .78rem; margin-right: 2px; }
+.pc.lib { background: var(--lib); } .pc.fas { background: var(--fas); }
+.sh-claim { background: rgba(0,0,0,.2); border-radius: 10px; padding: 8px 10px; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; }
+.sh-tabs { display: flex; gap: 6px; margin-top: 12px; }
+.sh-feed { list-style: none; margin: 6px 0 0; padding: 8px 12px; background: rgba(0,0,0,.2); border-radius: 10px; max-height: 260px; overflow: auto; line-height: 1.55; font-size: .88rem; }
+.sh-feed li { padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,.05); }
+.sh-chatbar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); background: rgba(8,36,27,.95); border-top: 1px solid rgba(255,255,255,.1); z-index: 10; max-width: 900px; margin: 0 auto; }
+.sh-chatbar input { padding: 9px 12px; }
+.reveal { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px; }
+.rv { padding: 6px 8px; border-radius: 8px; font-size: .85rem; }
+.rv.liberal { background: rgba(63,143,216,.35); } .rv.fascist { background: rgba(216,80,63,.35); } .rv.hitler { background: #5a0f0f; border: 1px solid var(--fas); }
