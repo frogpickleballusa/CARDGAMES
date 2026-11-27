@@ -169,7 +169,9 @@ export function render(root, ctx) {
   let modal = '';
   if (pub.phase === 'expose' && !pub.exposeDone[me]) {
     const can = hand.filter((c) => SPECIAL.includes(c));
-    modal = `<div class="modal"><div class="modal-box gz-modal a-pop">
+    const popOnce = ui.exposePopFor !== pub.handNo ? 'a-pop' : '';
+    ui.exposePopFor = pub.handNo;
+    modal = `<div class="modal"><div class="modal-box gz-modal ${popOnce}">
       <h3>Expose cards? (亮牌)</h3>
       <p class="muted">An exposed card counts double. You can't play it the first time its suit is led unless it's your only card in that suit.</p>
       ${can.length ? `<div class="expose-row">${can.map((c) => cardHTML(c, { cls: `selectable ${ui.exposeSel.has(c) ? 'sel' : ''}`, attrs: `data-exp="${c}"` })).join('')}</div>` : '<p>You have none of A♥, Q♠, J♦ or 10♣.</p>'}
@@ -202,7 +204,10 @@ export function render(root, ctx) {
       <button class="btn" data-act="closeScores">Close</button></div></div>`;
   }
 
-  root.innerHTML = `<div class="gz gz2">
+  if (!root.querySelector('.gz-body')) {
+    root.innerHTML = '<div class="gz gz2"><div class="gz-body"></div><div class="gz-modal-host"></div></div>';
+  }
+  root.querySelector('.gz-body').innerHTML = `
     <div class="gz-bar"><span>Hand ${pub.handNo} · game ends at ${pub.cfg.target}</span><button class="btn sm" data-act="scores">Score sheet</button></div>
     <div class="gz-table">
       ${[0, 1, 2, 3].filter((s) => s !== me).map(seatBox).join('')}
@@ -210,9 +215,11 @@ export function render(root, ctx) {
     </div>
     <div class="gz-status">${status}</div>
     ${seatBox(me)}
-    <div class="hand ${myTurn ? 'my-turn' : ''}">${handHTML}</div>
-    ${modal}
-  </div>`;
+    <div class="hand ${myTurn ? 'my-turn' : ''}">${handHTML}</div>`;
+  // Only touch the pop-up when it actually changes, so it doesn't flash or swallow taps
+  // while the bots are moving in the background.
+  const host = root.querySelector('.gz-modal-host');
+  if (host._html !== modal) { host.innerHTML = modal; host._html = modal; }
   runQueue(root);
 
   root.onclick = (e) => {

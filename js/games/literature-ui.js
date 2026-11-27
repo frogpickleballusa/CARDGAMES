@@ -166,6 +166,7 @@ export function render(root, ctx) {
 
   // ---- action panel ----
   let panel = '';
+  const slipA = fx('slip', 'a-card', 500);
   if (pub.phase === 'play' && (myTurn || (pub.cfg.claimAnytime && hand.length))) {
     const canAsk = myTurn && askableCards.length && order.some((s) => team(s) !== myTeam && pub.counts[s] > 0);
     if (!ui.mode) {
@@ -173,7 +174,7 @@ export function render(root, ctx) {
     } else if (ui.mode === 'ask') {
       const groups = {};
       for (const c of askableCards) (groups[setOf(c)] ||= []).push(c);
-      panel = `<div class="slip a-card">
+      panel = `<div class="slip ${slipA.c}" style="${slipA.s}">
         <div class="slip-head">Request slip</div>
         <div class="slip-line">Ask <b>${ui.target != null ? esc(names[ui.target]) : '<span class="muted">tap an opponent above ↑</span>'}</b> for <b>${ui.card ? cardLabel(ui.card) : '<span class="muted">pick a card ↓</span>'}</b></div>
         <div class="ask-groups">${Object.entries(groups).map(([id, cs]) => `<div class="ask-group"><div class="ask-label" style="--spine:${spineColor(id)}">${setName(id)}</div><div class="row">${cs.map((c) => cardHTML(c, { small: true, cls: `selectable ${ui.card === c ? 'sel' : ''}`, attrs: `data-card="${c}"` })).join('')}</div></div>`).join('')}</div>
@@ -191,7 +192,7 @@ export function render(root, ctx) {
         }).join('')}</div>`;
       }
       const ready = ui.claimSet && setCards(ui.claimSet).every((c) => ui.assign[c] != null);
-      panel = `<div class="slip a-card">
+      panel = `<div class="slip ${slipA.c}" style="${slipA.s}">
         <div class="slip-head">Claim a book</div>
         <div class="slip-line">${ui.claimSet ? `<b>${setLongName(ui.claimSet)}</b>: who has each card?` : 'Which book?'}</div>
         ${body}
@@ -246,8 +247,8 @@ export function render(root, ctx) {
     else if (d.card) ui.card = d.card;
     else if (d.claimset) { ui.claimSet = d.claimset; ui.assign = {}; }
     else if (d.asg) { const [c, s] = d.asg.split(':'); ui.assign[c] = +s; }
-    else if (d.act === 'ask') { resetUI(); ui.mode = 'ask'; }
-    else if (d.act === 'claim') { resetUI(); ui.mode = 'claim'; }
+    else if (d.act === 'ask') { resetUI(); ui.mode = 'ask'; mark('slip'); }
+    else if (d.act === 'claim') { resetUI(); ui.mode = 'claim'; mark('slip'); }
     else if (d.act === 'cancel') resetUI();
     else if (d.act === 'doAsk') { send({ type: 'ask', target: ui.target, card: ui.card }); resetUI(); }
     else if (d.act === 'doClaim') { send({ type: 'claim', set: ui.claimSet, assign: { ...ui.assign } }); resetUI(); }

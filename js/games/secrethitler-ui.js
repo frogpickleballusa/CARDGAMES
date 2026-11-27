@@ -300,8 +300,10 @@ export function render(root, ctx) {
   let modal = '';
   if (priv?.inv?.length > ui.seenInv) {
     const r = priv.inv[priv.inv.length - 1];
+    if (ui.invAnimFor !== priv.inv.length) { ui.invAnimFor = priv.inv.length; mark('inv'); }
+    const ia = fx('inv', 'a-reveal', 450);
     modal = `<div class="modal"><div class="modal-box center sh-modal"><h3>Investigation result</h3>
-      <div class="member-card ${r.party === 'L' ? 'lib' : 'fas'} a-reveal"><i>${icon(r.party === 'L' ? 'dove' : 'skull')}</i><small>Party membership</small><b>${PARTY_NAME[r.party]}</b><span>${P(r.target)}</span></div>
+      <div class="member-card ${r.party === 'L' ? 'lib' : 'fas'} ${ia.c}" style="${ia.s}"><i>${icon(r.party === 'L' ? 'dove' : 'skull')}</i><small>Party membership</small><b>${PARTY_NAME[r.party]}</b><span>${P(r.target)}</span></div>
       <p class="muted sm">Only you can see this. You can claim whatever you want.</p>
       <button class="btn primary" data-act="seenInv">Got it</button></div></div>`;
   }
