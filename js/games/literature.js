@@ -1,9 +1,10 @@
 // LITERATURE (Fish) — engine, bot and UI.
-import { SUITS, RANKS, SUIT_SYM, SUIT_NAME, suitOf, rankOf, shuffle, cardHTML, cardLabel, esc } from '../cards.js';
+import { RANKS, suitOf, rankOf, shuffle } from '../cards.js';
+import { render } from './literature-ui.js';
 
 const LOW = ['2', '3', '4', '5', '6', '7'];
 const HIGH = ['9', 'T', 'J', 'Q', 'K', 'A'];
-const TEAM_NAMES = ['Team Red', 'Team Blue'];
+const TEAM_NAMES = ['Team Coral', 'Team Lagoon'];
 const team = (s) => s % 2;
 
 export function setOf(c) {
@@ -14,14 +15,6 @@ function setCards(id) {
   if (id === '8J') return ['8C', '8D', '8H', '8S', 'XB', 'XR'];
   const s = id[0];
   return (id[1] === 'L' ? LOW : HIGH).map((r) => r + s);
-}
-function setName(id) {
-  if (id === '8J') return '8s & Jokers';
-  return `${id[1] === 'L' ? 'Low' : 'High'} ${SUIT_SYM[id[0]]}`;
-}
-function setLongName(id) {
-  if (id === '8J') return '8s & Jokers';
-  return `${id[1] === 'L' ? 'Low' : 'High'} ${SUIT_NAME[id[0]]} (${id[1] === 'L' ? '2–7' : '9–A'})`;
 }
 const ORDER_IDX = (c) => {
   const id = setOf(c);
@@ -271,145 +264,3 @@ function botMove(f, seat) {
   return { type: 'claim', set: id, assign };
 }
 
-// ---------- UI ----------
-let ui = { mode: null, target: null, card: null, claimSet: null, assign: {}, logOpen: false };
-const resetUI = () => { ui = { mode: null, target: null, card: null, claimSet: null, assign: {}, logOpen: ui.logOpen }; };
-
-function describe(e, names, me) {
-  const nm = (s) => (s === me ? 'You' : esc(names[s]));
-  if (e.t === 'ask') return `${nm(e.from)} asked ${e.to === me ? 'you' : esc(names[e.to])} for <b>${cardLabel(e.card)}</b> — ${e.ok ? '<span class="pos">got it</span>' : '<span class="neg">no</span>'}`;
-  if (e.t === 'pass') return `${nm(e.from)} passed the turn to ${e.to === me ? 'you' : esc(names[e.to])}`;
-  if (e.t === 'claim') {
-    const r = e.result === 'won' ? '<span class="pos">correct!</span>' : e.result === 'void' ? '<span class="neg">wrong — set cancelled</span>' : '<span class="neg">wrong — opponents get it</span>';
-    return `${nm(e.by)} claimed <b>${setName(e.set)}</b> — ${r}`;
-  }
-  return '';
-}
-
-function render(root, ctx) {
-  const { pub, priv, mySeat, send, isHost, seats } = ctx;
-  const me = mySeat ?? 0;
-  const n = pub.n;
-  const names = pub.names;
-  const hand = priv?.hand || [];
-  const askableCards = priv?.askable || [];
-  const myTurn = pub.turn === me;
-  const myTeam = team(me);
-  if (!myTurn && ui.mode && !(ui.mode === 'claim' && pub.cfg.claimAnytime)) resetUI();
-  if (ui.claimSet && pub.owner[ui.claimSet] !== null) resetUI();
-
-  // seat order starting from me
-  const order = [...Array(n).keys()].map((k) => (me + k) % n);
-  const seatChip = (s) => {
-    const isOpp = team(s) !== myTeam;
-    const selectable = myTurn && pub.phase === 'play' && ui.mode === 'ask' && isOpp && pub.counts[s] > 0;
-    const passable = myTurn && pub.phase === 'pass' && !isOpp && s !== me && pub.counts[s] > 0;
-    return `<div class="lit-seat team${team(s)} ${pub.turn === s && pub.phase !== 'over' ? 'turn' : ''} ${ui.target === s ? 'sel' : ''} ${selectable || passable ? 'clickable' : ''}" ${selectable ? `data-target="${s}"` : ''} ${passable ? `data-pass="${s}"` : ''}>
-      <div class="seat-name">${esc(names[s])}${s === me ? ' (you)' : ''}${seats?.[s]?.bot ? ' <span class="tag bot">BOT</span>' : ''}</div>
-      <div class="seat-stats">${pub.counts[s]} card${pub.counts[s] === 1 ? '' : 's'}</div>
-    </div>`;
-  };
-
-  const setsHTML = pub.setIds.map((id) => {
-    const o = pub.owner[id];
-    const cls = o === null ? 'open' : o === 'void' ? 'void' : `team${o}`;
-    return `<span class="set-chip ${cls}" title="${setLongName(id)}">${setName(id)}</span>`;
-  }).join('');
-
-  const last = pub.log[pub.log.length - 1];
-  const banner = last ? describe(last, names, me) : `${pub.turn === me ? 'You go' : esc(names[pub.turn]) + ' goes'} first`;
-  let status = '';
-  if (pub.phase === 'over') status = '';
-  else if (myTurn && pub.phase === 'pass') status = '<b>You’re out of cards.</b> Tap a teammate to give them the turn.';
-  else if (myTurn) status = '<b>Your turn</b> — ask an opponent for a card, or claim a set.';
-  else status = `Waiting for ${esc(names[pub.turn])}…`;
-
-  // action panel
-  let panel = '';
-  if (pub.phase === 'play' && (myTurn || (pub.cfg.claimAnytime && hand.length))) {
-    const canAsk = myTurn && askableCards.length && order.some((s) => team(s) !== myTeam && pub.counts[s] > 0);
-    if (!ui.mode) {
-      panel = `<div class="lit-actions">
-        ${canAsk ? '<button class="btn primary" data-act="ask">Ask for a card</button>' : ''}
-        <button class="btn" data-act="claim">Claim a set</button>
-      </div>`;
-    } else if (ui.mode === 'ask') {
-      const groups = {};
-      for (const c of askableCards) (groups[setOf(c)] ||= []).push(c);
-      panel = `<div class="lit-panel">
-        <div class="panel-head"><b>Ask</b> ${ui.target != null ? esc(names[ui.target]) : '<span class="muted">tap an opponent above</span>'} for ${ui.card ? `<b>${cardLabel(ui.card)}</b>` : '<span class="muted">pick a card</span>'}</div>
-        <div class="ask-groups">${Object.entries(groups).map(([id, cs]) => `<div class="ask-group"><div class="muted sm">${setName(id)}</div><div class="row">${cs.map((c) => cardHTML(c, { small: true, cls: `selectable ${ui.card === c ? 'sel' : ''}`, attrs: `data-card="${c}"` })).join('')}</div></div>`).join('')}</div>
-        <div class="row"><button class="btn" data-act="cancel">Cancel</button><button class="btn primary" data-act="doAsk" ${ui.target != null && ui.card ? '' : 'disabled'}>Ask</button></div>
-      </div>`;
-    } else if (ui.mode === 'claim') {
-      const open = pub.setIds.filter((id) => pub.owner[id] === null);
-      const mates = order.filter((s) => team(s) === myTeam);
-      let body = '';
-      if (!ui.claimSet) {
-        body = `<div class="row wrap">${open.map((id) => `<button class="btn sm" data-claimset="${id}">${setName(id)}</button>`).join('')}</div>`;
-      } else {
-        const cards = setCards(ui.claimSet);
-        body = `<div class="claim-grid">${cards.map((c) => {
-          const mine = hand.includes(c);
-          if (mine) ui.assign[c] = me;
-          return `<div class="claim-row">${cardHTML(c, { small: true })}<div class="row wrap">${mates.map((s) => `<button class="btn xs ${ui.assign[c] === s ? 'on' : ''}" ${mine ? 'disabled' : `data-asg="${c}:${s}"`}>${s === me ? 'Me' : esc(names[s])}</button>`).join('')}</div></div>`;
-        }).join('')}</div>`;
-      }
-      const ready = ui.claimSet && setCards(ui.claimSet).every((c) => ui.assign[c] != null);
-      panel = `<div class="lit-panel">
-        <div class="panel-head"><b>Claim</b> ${ui.claimSet ? setLongName(ui.claimSet) + ' — who has each card?' : 'which set?'}</div>
-        ${body}
-        <div class="row"><button class="btn" data-act="cancel">Cancel</button>${ui.claimSet ? `<button class="btn primary" data-act="doClaim" ${ready ? '' : 'disabled'}>Claim it</button>` : ''}</div>
-      </div>`;
-    }
-  }
-
-  // hand grouped by set
-  const groups = {};
-  for (const c of hand) (groups[setOf(c)] ||= []).push(c);
-  const handHTML = Object.entries(groups).map(([id, cs]) => `<div class="hand-group"><div class="muted sm">${setName(id)}</div><div class="row">${cs.map((c) => cardHTML(c)).join('')}</div></div>`).join('') || '<span class="muted">No cards left</span>';
-
-  const logHTML = pub.log.slice(-40).reverse().map((e) => `<li>${describe(e, names, me)}</li>`).join('');
-
-  let modal = '';
-  if (pub.phase === 'over') {
-    const w = pub.winner;
-    const myResult = w === 'tie' ? 'It’s a tie!' : w === myTeam ? 'Your team wins! 🎉' : 'Your team lost';
-    modal = `<div class="modal"><div class="modal-box">
-      <h3>${myResult}</h3>
-      <p><span class="team0txt">${TEAM_NAMES[0]}</span> ${pub.scores[0]} – ${pub.scores[1]} <span class="team1txt">${TEAM_NAMES[1]}</span></p>
-      <div class="sets">${setsHTML}</div>
-      ${isHost ? '<button class="btn primary" data-act="restart">Play again</button>' : '<p class="muted">Waiting for the host to start a new game.</p>'}
-    </div></div>`;
-  }
-
-  root.innerHTML = `<div class="lit">
-    <div class="lit-score"><span class="team0txt">${TEAM_NAMES[0]} <b>${pub.scores[0]}</b></span><div class="sets">${setsHTML}</div><span class="team1txt"><b>${pub.scores[1]}</b> ${TEAM_NAMES[1]}</span></div>
-    <div class="lit-seats">${order.map(seatChip).join('')}</div>
-    <div class="banner">${banner}</div>
-    <div class="gz-status">${status}</div>
-    ${panel}
-    <div class="lit-hand">${handHTML}</div>
-    <details class="lit-log" ${ui.logOpen ? 'open' : ''}><summary data-log="1">Game log (${pub.log.length})</summary><ul>${logHTML}</ul></details>
-    ${modal}
-  </div>`;
-
-  root.onclick = (e) => {
-    if (e.target.closest('[data-log]')) { ui.logOpen = !ui.logOpen; return; }
-    const t = e.target.closest('[data-act],[data-target],[data-card],[data-claimset],[data-asg],[data-pass]');
-    if (!t || t.disabled) return;
-    const d = t.dataset;
-    if (d.target) ui.target = +d.target;
-    else if (d.pass) { send({ type: 'pass', to: +d.pass }); return; }
-    else if (d.card) ui.card = d.card;
-    else if (d.claimset) { ui.claimSet = d.claimset; ui.assign = {}; }
-    else if (d.asg) { const [c, s] = d.asg.split(':'); ui.assign[c] = +s; }
-    else if (d.act === 'ask') { resetUI(); ui.mode = 'ask'; }
-    else if (d.act === 'claim') { resetUI(); ui.mode = 'claim'; }
-    else if (d.act === 'cancel') resetUI();
-    else if (d.act === 'doAsk') { send({ type: 'ask', target: ui.target, card: ui.card }); resetUI(); }
-    else if (d.act === 'doClaim') { send({ type: 'claim', set: ui.claimSet, assign: { ...ui.assign } }); resetUI(); }
-    else if (d.act === 'restart') { send({ type: 'restart' }); return; }
-    render(root, ctx);
-  };
-}

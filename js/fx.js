@@ -16,8 +16,8 @@ export function fx(key, cls, dur, delay = 0) {
 // Overlays live on <body>, so they survive re-renders of the game.
 export function flyBetween(fromEl, toEl, html, { duration = 700, cls = '', arc = -60, delay = 0 } = {}) {
   if (!fromEl || !toEl || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const a = fromEl.getBoundingClientRect();
-  const b = toEl.getBoundingClientRect();
+  const a = fromEl.getBoundingClientRect ? fromEl.getBoundingClientRect() : fromEl;
+  const b = toEl.getBoundingClientRect ? toEl.getBoundingClientRect() : toEl;
   const el = document.createElement('div');
   el.className = 'fly-overlay ' + cls;
   el.innerHTML = html;
@@ -36,7 +36,7 @@ export function flyBetween(fromEl, toEl, html, { duration = 700, cls = '', arc =
 // Pop an overlay at an element (e.g. a speech bubble or a swimming fish).
 export function popAt(targetEl, html, { duration = 1500, cls = '', keyframes = null, offsetY = 0 } = {}) {
   if (!targetEl || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const r = targetEl.getBoundingClientRect();
+  const r = targetEl.getBoundingClientRect ? targetEl.getBoundingClientRect() : targetEl;
   const el = document.createElement('div');
   el.className = 'fly-overlay ' + cls;
   el.innerHTML = html;
