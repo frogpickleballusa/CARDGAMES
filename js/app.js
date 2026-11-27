@@ -1,11 +1,12 @@
 import gongzhu from './games/gongzhu.js';
 import literature from './games/literature.js';
 import secrethitler from './games/secrethitler.js';
+import tunk from './games/tunk.js';
 import { Host } from './host.js';
 import { esc } from './cards.js';
 
 // ---- Add new games here ----
-const GAMES = { gongzhu, literature, secrethitler };
+const GAMES = { gongzhu, literature, secrethitler, tunk };
 
 const BOT_NAMES = ['Panda Bot', 'Tiger Bot', 'Koi Bot', 'Crane Bot', 'Mochi Bot', 'Lotus Bot', 'Dragon Bot', 'Bao Bot', 'Boba Bot', 'Kimchi Bot'];
 const $app = document.getElementById('app');
