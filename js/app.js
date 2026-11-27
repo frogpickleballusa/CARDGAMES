@@ -47,6 +47,7 @@ function rerender() {
 }
 
 function render() {
+  document.body.dataset.game = S.screen === 'game' ? S.gameId : '';
   if (S.screen === 'home') renderHome();
   else if (S.screen === 'setup') renderSetup();
   else if (S.screen === 'lobby') renderLobby();
