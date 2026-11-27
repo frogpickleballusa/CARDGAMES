@@ -90,7 +90,7 @@ function renderOverlays() {
 
 function shell(title, body, opts = {}) {
   return `<header class="top">
-    ${opts.back ? '<button class="btn sm ghost" data-nav="home">← Home</button>' : '<span class="brand">🃏 Card Night</span>'}
+    ${opts.back ? '<button class="btn sm ghost" data-nav="home">← Home</button>' : '<span class="brand"><img src="icons/logo.svg" alt="" class="brand-logo"> Card Night</span>'}
     <span class="title">${title}</span>
     ${opts.menu ? '<button class="btn sm ghost" data-nav="menu">☰</button>' : '<span></span>'}
   </header><main>${body}</main>`;
@@ -108,7 +108,7 @@ function renderHome() {
   const params = new URLSearchParams(location.search);
   const pending = params.get('room') || '';
   $app.innerHTML = shell('', `
-    <section class="hero"><h1>Card Night</h1><p class="muted">Pick a game, invite your friends, and let bots fill any empty seats.</p></section>
+    <section class="hero"><img src="icons/logo.svg" alt="Card Night logo" class="hero-logo"><h1>Card Night</h1><p class="muted">Pick a game, invite your friends, and let bots fill any empty seats.</p></section>
     <div class="field"><label>Your name</label><input id="name" maxlength="20" value="${esc(S.name)}" placeholder="e.g. Sunny"></div>
     <div class="join-box">
       <input id="code" maxlength="6" placeholder="ROOM CODE" value="${esc(pending.toUpperCase())}" autocapitalize="characters">
@@ -434,6 +434,11 @@ async function leave() {
   Object.assign(S, { screen: 'home', mode: null, code: null, room: null, host: null, unsub: null, pub: null, priv: null, isHost: false, mySeat: null, lobbySel: null, menu: false });
   history.replaceState(null, '', location.pathname);
   render();
+}
+
+// ---------- installable web app ----------
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
 }
 
 // ---------- boot ----------

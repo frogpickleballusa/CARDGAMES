@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#23805f"/><stop offset="1" stop-color="#0e3a2c"/></radialGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf6"/><stop offset="1" stop-color="#f3e8d2"/></linearGradient>
+    <filter id="sh" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="10" stdDeviation="12" flood-color="#000" flood-opacity=".35"/></filter>
+  </defs>
+  <rect id="bgrect" width="512" height="512" rx="112" fill="url(#bg)"/>
+  <g id="art">
+    <!-- back card -->
+    <g transform="rotate(-15 256 270)" filter="url(#sh)">
+      <rect x="128" y="112" width="210" height="294" rx="28" fill="#fff"/>
+      <rect x="140" y="124" width="186" height="270" rx="20" fill="#c94a3f"/>
+      <path d="M140 160 L326 346 M140 220 L266 346 M140 280 L206 346 M200 124 L326 250 M260 124 L326 190" stroke="#e46a5e" stroke-width="10"/>
+    </g>
+    <!-- front card -->
+    <g transform="rotate(9 270 268)" filter="url(#sh)">
+      <rect x="160" y="104" width="226" height="312" rx="30" fill="url(#paper)" stroke="#e3d6bc" stroke-width="4"/>
+      <text x="186" y="160" font-family="Georgia, serif" font-weight="700" font-size="46" fill="#d6304a">A</text>
+      <path d="M199 200c-8-6-13-10-13-16 0-4 3-7 7-7 3 0 5 2 6 4 1-2 3-4 6-4 4 0 7 3 7 7 0 6-5 10-13 16z" fill="#d6304a"/>
+      <!-- big heart with a cute face -->
+      <path d="M273 352c-58-36-86-64-86-98 0-24 18-42 41-42 19 0 33 11 45 28 12-17 26-28 45-28 23 0 41 18 41 42 0 34-28 62-86 98z" fill="#ef4964"/>
+      <path d="M220 236c6-8 14-12 22-12" stroke="#ff8ea0" stroke-width="8" stroke-linecap="round" fill="none"/>
+      <ellipse cx="246" cy="266" rx="10" ry="13" fill="#2b1d1d"/><ellipse cx="300" cy="266" rx="10" ry="13" fill="#2b1d1d"/>
+      <circle cx="249" cy="261" r="4" fill="#fff"/><circle cx="303" cy="261" r="4" fill="#fff"/>
+      <ellipse cx="228" cy="290" rx="12" ry="7" fill="#ffb3c1" opacity=".8"/><ellipse cx="318" cy="290" rx="12" ry="7" fill="#ffb3c1" opacity=".8"/>
+      <path d="M258 290q15 14 30 0" stroke="#2b1d1d" stroke-width="6" fill="none" stroke-linecap="round"/>
+      <g transform="rotate(180 273 260)"><text x="186" y="160" font-family="Georgia, serif" font-weight="700" font-size="46" fill="#d6304a">A</text>
+      <path d="M199 200c-8-6-13-10-13-16 0-4 3-7 7-7 3 0 5 2 6 4 1-2 3-4 6-4 4 0 7 3 7 7 0 6-5 10-13 16z" fill="#d6304a"/></g>
+    </g>
+    <!-- sparkles -->
+    <path d="M408 120l8 22 22 8-22 8-8 22-8-22-22-8 22-8z" fill="#f2c14e"/>
+    <path d="M100 382l6 15 15 6-15 6-6 15-6-15-15-6 15-6z" fill="#f2c14e" opacity=".9"/>
+    <circle cx="420" cy="380" r="7" fill="#f2c14e" opacity=".8"/>
+  </g>
+</svg>
