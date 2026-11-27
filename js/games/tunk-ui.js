@@ -3,7 +3,7 @@ import { cardHTML, backHTML, esc } from '../cards.js';
 import { fx, mark, active, flyBetween, popAt } from '../fx.js';
 import { total, discardKind, pickable } from './tunk-rules.js';
 
-let ui = { sel: new Set(), prevLog: 0, prevHand: null, queue: [], rects: {}, showScores: false };
+let ui = { sel: new Set(), order: [], prevLog: 0, prevHand: null, queue: [], rects: {}, showScores: false };
 const initials = (n) => n.replace(/bot$/i, '').trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '?';
 const KIND_LABEL = { single: 'one card', book: 'a set', run: 'a run' };
 
@@ -17,7 +17,7 @@ function describe(e, names, me) {
 
 function detect(pub, priv, me) {
   if (ui.handNo !== pub.handNo) {
-    ui.handNo = pub.handNo; ui.prevLog = 0; ui.sel = new Set(); mark('deal');
+    ui.handNo = pub.handNo; ui.prevLog = 0; ui.sel = new Set(); ui.order = []; mark('deal');
     ui.prevHand = null;
   }
   const newEvents = pub.log.slice(ui.prevLog);
@@ -32,6 +32,7 @@ function detect(pub, priv, me) {
   if (ui.prevHand) for (const c of hand) if (!ui.prevHand.includes(c)) mark('new' + c);
   ui.prevHand = hand.slice();
   for (const c of [...ui.sel]) if (!hand.includes(c)) ui.sel.delete(c);
+  ui.order = ui.order.filter((c) => ui.sel.has(c));
   if (pub.turn === me && pub.phase === 'turn' && ui.prevTurnKey !== `${pub.handNo}:${pub.log.length}`) mark('myturn');
   ui.prevTurnKey = pub.turn === me ? `${pub.handNo}:${pub.log.length}` : null;
 }
@@ -114,8 +115,11 @@ export function render(root, ctx) {
   const table = `<div class="tk-table">
     <button class="tk-deck ${myDraw ? 'can' : ''}" ${myDraw ? 'data-draw="deck"' : ''}><div class="stack">${deckStack}</div><span>${pub.deckCount} left</span>${myDraw ? '<b class="tap">Draw</b>' : ''}</button>
     <div class="tk-pile">
-      <div class="tk-plabel">${pub.phase === 'draw' && pub.turn !== me ? 'They may pick up from' : myDraw ? 'Or pick up one of these' : 'Discard pile'} · <span class="muted">${prevWho}</span></div>
-      <div class="tk-pcards">${prevCards.map((c) => cardHTML(c, { cls: picks.has(c) ? 'pickable' : myDraw ? 'dim' : '', attrs: picks.has(c) ? `data-draw="pile" data-card="${c}"` : '' })).join('') || '<span class="muted sm">—</span>'}</div>
+      <div class="tk-plabel">${pub.phase === 'draw' && pub.turn !== me ? 'They may pick up the top card' : myDraw ? 'Or pick up the top card' : 'Discard pile'} · <span class="muted">${prevWho}</span></div>
+      <div class="tk-pcards stacked">${prevCards.map((c, i) => {
+        const isTop = i === prevCards.length - 1;
+        return `<div class="pc-slot ${isTop ? 'pc-top' : 'pc-under'}">${cardHTML(c, { cls: picks.has(c) ? 'pickable' : myDraw ? 'dim' : '', attrs: picks.has(c) ? `data-draw="pile" data-card="${c}"` : '' })}${isTop && prevCards.length > 1 ? '<span class="top-tag">top</span>' : ''}</div>`;
+      }).join('') || '<span class="muted sm">—</span>'}</div>
       ${pub.curGroup ? `<div class="just"><span class="muted sm">${pub.curGroup.seat === me ? 'You' : esc(names[pub.curGroup.seat])} just discarded</span><div class="row">${pub.curGroup.cards.map((c) => cardHTML(c, { small: true })).join('')}</div></div>` : ''}
     </div>
   </div>`;
@@ -130,12 +134,13 @@ export function render(root, ctx) {
   // ---- my controls ----
   const sel = [...ui.sel];
   const kind = discardKind(sel, pub.cfg);
+  const topCard = ui.order[ui.order.length - 1];
   let controls = '';
   if (pub.turn === me && pub.phase === 'turn') {
     controls = `<div class="tk-controls">
       <button class="btn tunk-btn" data-act="tunk">TUNK!</button>
       <button class="btn primary" data-act="discard" ${kind ? '' : 'disabled'}>${kind ? `Discard ${KIND_LABEL[kind]}` : sel.length ? 'Not a valid discard' : 'Select card(s) to discard'}</button>
-      <div class="hint">Call <b>Tunk</b> if you think you’re lowest, or discard one card, a set (${pub.cfg.pairs ? '2' : '3'}–4 of a kind) or a run (3+ in a row, same suit).</div>
+      <div class="hint">${kind && sel.length > 1 ? `The card you tapped <b>last</b> goes on top (marked <b>top</b>). It’s the only one the next player can pick up. To pick a different top card, tap it off and back on.` : `Call <b>Tunk</b> if you think you’re lowest, or discard one card, a set (2–4 of a kind)${pub.cfg.runs !== false ? ' or a run (3+ in a row, same suit)' : ''}.`}</div>
     </div>`;
   } else if (myDraw) {
     controls = '<div class="tk-controls"><div class="hint big">Now draw: tap the <b>deck</b>, or a <b>glowing card</b> from the discard pile.</div></div>';
@@ -148,7 +153,8 @@ export function render(root, ctx) {
     const selectable = pub.turn === me && pub.phase === 'turn';
     const d = dealing ? fx('deal', 'a-deal', 500, 200 + i * 70) : fx('new' + c, 'a-newcard', 700, 500);
     const hop = !d.c && selectable ? fx('myturn', 'a-hop', 500, i * 50) : { c: '', s: '' };
-    return `<div class="hand-slot ${d.c || hop.c}" style="${d.s || hop.s}">${cardHTML(c, { cls: `${selectable ? 'selectable' : ''} ${ui.sel.has(c) ? 'sel' : ''}`, attrs: selectable ? `data-pick="${c}"` : '' })}</div>`;
+    const isTop = ui.sel.size > 1 && c === topCard;
+    return `<div class="hand-slot ${d.c || hop.c}" style="${d.s || hop.s}">${cardHTML(c, { cls: `${selectable ? 'selectable' : ''} ${ui.sel.has(c) ? 'sel' : ''}`, attrs: selectable ? `data-pick="${c}"` : '' })}${isTop ? '<span class="top-tag mine">top</span>' : ''}</div>`;
   }).join('');
 
   // ---- modals ----
@@ -210,11 +216,15 @@ export function render(root, ctx) {
     const t = e.target.closest('[data-pick],[data-draw],[data-act]');
     if (!t || t.disabled) return;
     const d = t.dataset;
-    if (d.pick) { ui.sel.has(d.pick) ? ui.sel.delete(d.pick) : ui.sel.add(d.pick); render(root, ctx); return; }
+    if (d.pick) {
+      if (ui.sel.has(d.pick)) { ui.sel.delete(d.pick); ui.order = ui.order.filter((c) => c !== d.pick); }
+      else { ui.sel.add(d.pick); ui.order.push(d.pick); }
+      render(root, ctx); return;
+    }
     if (d.draw) { send(d.draw === 'pile' ? { type: 'draw', from: 'pile', card: d.card } : { type: 'draw', from: 'deck' }); return; }
     const a = d.act;
     if (a === 'tunk') send({ type: 'tunk' });
-    else if (a === 'discard') { const cards = [...ui.sel]; ui.sel = new Set(); send({ type: 'discard', cards }); }
+    else if (a === 'discard') { const cards = [...ui.sel]; const top = ui.order[ui.order.length - 1]; ui.sel = new Set(); ui.order = []; send({ type: 'discard', cards, top }); }
     else if (a === 'next') send({ type: 'next' });
     else if (a === 'restart') send({ type: 'restart' });
     else if (a === 'scores') { ui.showScores = true; render(root, ctx); }

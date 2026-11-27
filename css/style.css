@@ -690,3 +690,12 @@ body[data-game="tunk"] .top { background: rgba(15,10,29,.92); }
 .tk-modal tr.caller td:first-child { color: #ff8cc0; }
 .neon-tag { background: #c2306f !important; color: #fff; }
 .winner-line { color: #6fdc8c; }
+/* tunk: discard stack with a visible top card */
+.tk-pcards.stacked { flex-wrap: nowrap; gap: 0; }
+.tk-pcards.stacked .pc-slot { position: relative; }
+.tk-pcards.stacked .pc-slot.pc-under + .pc-slot { margin-left: -34px; }
+.tk-pcards.stacked .pc-slot.pc-under .card { filter: brightness(.7); }
+.top-tag { position: absolute; left: 50%; bottom: -9px; transform: translateX(-50%); background: var(--gold2, #e8c25b); color: #241a3b; font-size: .62rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1px; padding: 0 6px; border-radius: 6px; box-shadow: 0 2px 4px rgba(0,0,0,.4); pointer-events: none; z-index: 2; }
+.tk-hand .hand-slot { position: relative; }
+.top-tag.mine { bottom: auto; top: -30px; background: var(--neon, #ff5fa2); color: #fff; }
+.tk-hand { padding-top: 40px; }

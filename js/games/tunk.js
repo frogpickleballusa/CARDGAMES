@@ -6,7 +6,8 @@ import { render } from './tunk-ui.js';
 const HAND_SIZE = 5;
 
 function dealHand(f) {
-  const d = shuffle(deck52());
+  // more than 6 players: add a second deck (its cards get a 'b' suffix so every card is unique)
+  const d = shuffle(f.cfg.decks > 1 ? [...deck52(), ...deck52().map((c) => c + 'b')] : deck52());
   f.hands = Array.from({ length: f.n }, () => sortHand(d.splice(0, HAND_SIZE)));
   const up = d.pop();
   f.deck = d;
@@ -58,35 +59,36 @@ const game = {
   id: 'tunk',
   name: 'Tunk',
   subtitle: 'a.k.a. Tonk · low hand wins',
-  blurb: '2–6 players. Discard sets and runs, keep your hand low, and call “Tunk!” when you think you’re the lowest.',
-  seatOptions: [2, 3, 4, 5, 6],
+  blurb: '2–10 players. Discard sets and runs, keep your hand low, and call “Tunk!” when you think you’re the lowest.',
+  seatOptions: [2, 3, 4, 5, 6, 7, 8, 9, 10],
   defaultSeats: 4,
   cfgFields: [
     { key: 'target', label: 'Play to (first to reach it loses)', options: [[300, '300 points'], [200, '200 points'], [100, '100 points'], [500, '500 points']] },
     { key: 'winnerMinus', label: 'Tunk winner', options: [[false, 'Scores 0'], [true, 'Subtracts their own hand total']] },
     { key: 'othersScoreOnCatch', label: 'When a Tunk call is caught', options: [[false, 'Only the caller scores (+50)'], [true, 'Caller +50, others add their hand totals']] },
-    { key: 'pairs', label: 'Sets you can discard', options: [[false, '3–4 of a kind'], [true, 'Pairs too (2–4 of a kind)']] },
+    { key: 'runs', label: 'Runs (straights)', options: [[true, 'On: 3+ in a row, same suit'], [false, 'Off: sets only']] },
   ],
-  defaultCfg: () => ({ target: 300, winnerMinus: false, othersScoreOnCatch: false, pairs: false }),
+  defaultCfg: () => ({ target: 300, winnerMinus: false, othersScoreOnCatch: false, runs: true }),
   teamOf: () => null,
   rulesHTML: `
-    <p><b>2–6 players</b>, standard 52-card deck, 5 cards each. <b>Ace = 1</b>, 2–10 are face value, <b>J/Q/K = 10</b>. You want your hand total as <b>low</b> as possible.</p>
+    <p><b>2–10 players</b>, 5 cards each. One deck for up to 6 players; a second deck is added for 7 or more. <b>Ace = 1</b>, 2–10 are face value, <b>J/Q/K = 10</b>. You want your hand total as <b>low</b> as possible.</p>
     <p><b>On your turn</b>, do one of these:</p>
     <ul>
       <li><b>Call “Tunk!”</b> at the very start of your turn, before discarding or drawing. Everyone reveals their hand.</li>
-      <li><b>Or discard, then draw.</b> Discard one card, or a set (3–4 of a kind), or a run (3+ in a row of the same suit, ace low). Then draw the top card of the deck <i>or</i> take a card from the previous player’s discard (any card of a set, or either end of a run).</li>
+      <li><b>Or discard, then draw.</b> Discard one card, a set (2–4 of a kind) or, if runs are on, a run (3+ in a row of the same suit, ace low). When you discard more than one card, <b>you choose which card goes on top</b>. Then draw the top card of the deck <i>or</i> take the <b>top card</b> of the previous player’s discard.</li>
     </ul>
     <p>Because you always discard before you draw, your hand can never be empty. The smallest it can get is 1 card.</p>
     <p><b>Scoring</b></p>
     <ul>
       <li><b>Tunk, and you’re strictly the lowest:</b> you win the hand, and every other player adds their hand total to their score.</li>
       <li><b>Tunk, but someone ties or beats you:</b> you’re caught and take a <b>50-point</b> penalty.</li>
-      <li><b>The deck runs out:</b> whoever has the lowest total <b>loses</b> and takes a 50-point penalty.</li>
+      <li><b>The deck runs out</b> (no reshuffling): whoever has the lowest total <b>loses</b> and takes a 50-point penalty.</li>
     </ul>
     <p>The first player to reach the target score (e.g. 300) <b>loses</b>, and the lowest score wins.</p>`,
 
+
   init(cfg, n, names) {
-    const f = { cfg: { ...game.defaultCfg(), ...cfg }, n, names, scores: Array(n).fill(0), history: [], handNo: 0, starter: Math.floor(Math.random() * n), winners: null, losers: null };
+    const f = { cfg: { ...game.defaultCfg(), ...cfg, decks: n > 6 ? 2 : 1 }, n, names, scores: Array(n).fill(0), history: [], handNo: 0, starter: Math.floor(Math.random() * n), winners: null, losers: null };
     dealHand(f);
     return f;
   },
@@ -111,10 +113,13 @@ const game = {
       const kind = discardKind(cards, f.cfg);
       if (!kind) throw new Error('Discard one card, a set, or a run');
       f.hands[seat] = f.hands[seat].filter((c) => !cards.includes(c));
-      f.curGroup = { seat, cards, kind };
+      // the chosen top card goes last; it's the only one the next player can pick up
+      const top = cards.includes(a.top) ? a.top : cards[cards.length - 1];
+      const ordered = [...cards.filter((c) => c !== top), top];
+      f.curGroup = { seat, cards: ordered, kind };
       f.pile += cards.length;
       f.phase = 'draw';
-      f.log.push({ t: 'discard', seat, cards, kind });
+      f.log.push({ t: 'discard', seat, cards: ordered, kind });
       return;
     }
     if (a.type === 'draw') {
@@ -198,7 +203,8 @@ function botMove(f, seat) {
       const score = total(rest) + draw - structure - d.length * 0.5;
       if (score < bestScore) { bestScore = score; best = d; }
     }
-    return { type: 'discard', cards: best };
+    const top = best.slice().sort((a, b) => val(b) - val(a) || ord(b) - ord(a))[0];
+    return { type: 'discard', cards: best, top };
   }
   if (f.phase === 'draw') {
     const picks = pickable(f.prevGroup);
