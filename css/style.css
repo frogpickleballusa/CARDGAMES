@@ -796,3 +796,4 @@ main > *:not(.suit-sky) { position: relative; z-index: 1; }
 @keyframes flipin { 0% { transform: perspective(500px) rotateY(180deg) scale(1.2); filter: brightness(.3); } 50% { filter: brightness(.3); } 51% { filter: none; } 100% { transform: none; } }
 .guess-chip { display: inline-block; margin-top: 3px; margin-left: 3px; font-size: .74rem; font-weight: 600; color: #fff; background: rgba(255,95,162,.35); border-radius: 999px; padding: 0 8px; }
 .first-badge { font: 600 1rem 'Fredoka', sans-serif; color: #241a3b; background: var(--gold2, #e8c25b); padding: 4px 12px; border-radius: 999px; box-shadow: 0 0 16px rgba(232,194,91,.8); white-space: nowrap; }
+.rank-btn.taken { box-shadow: 0 0 0 2px rgba(255,95,162,.7), 0 3px 6px rgba(0,0,0,.4); background: #ffe3ef; }

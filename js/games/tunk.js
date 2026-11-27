@@ -88,7 +88,7 @@ const game = {
   teamOf: () => null,
   rulesHTML: `
     <p><b>2–10 players</b>, 5 cards each. One deck for up to 6 players; a second deck is added for 7 or more. <b>Ace = 1</b>, 2–10 are face value, <b>J/Q/K = 10</b>. You want your hand total as <b>low</b> as possible.</p>
-    <p><b>Who goes first</b> (if “Guess the top card” is on): the first card of the discard pile starts face down. Starting with whoever lost the last hand (the player who got the most points added) and going around the table, everyone guesses its rank (A–K, no repeats). The closest guess goes first, and on a tie the earlier guess wins.</p>
+    <p><b>Who goes first</b> (if “Guess the top card” is on): the first card of the discard pile starts face down. Starting with whoever lost the last hand (the player who got the most points added) and going around the table, everyone guesses its rank (A, 2–10, J, Q, K; repeats allowed). The closest guess goes first, and on a tie the earlier guess wins. On the first hand of the game, a random player guesses first.</p>
     <p><b>On your turn</b>, do one of these:</p>
     <ul>
       <li><b>Call “Tunk!”</b> at the very start of your turn, before discarding or drawing. Everyone reveals their hand.</li>
@@ -121,7 +121,6 @@ const game = {
       if (f.phase !== 'guess') throw new Error('Not guessing now');
       const r = String(a.rank || '');
       if (!RANKS_ORDER.includes(r) || r.length !== 1) throw new Error('Pick a card from A to K');
-      if (Object.values(f.guesses).includes(r)) throw new Error('Someone already guessed that');
       f.guesses[seat] = r;
       f.log.push({ t: 'guess', seat, rank: r });
       const i = f.guessOrder.indexOf(seat);
