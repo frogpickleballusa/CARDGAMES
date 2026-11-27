@@ -348,10 +348,10 @@ function renderLobby() {
       ${S.isHost && g.teamOf(0) != null ? '<p class="muted sm">Teammates sit in alternating seats. Tap two seats to swap them.</p>' : ''}
       <div class="lobby-seats">${seatHTML}</div>
     </div>
-    <div class="card-panel">
+    ${g.cfgFields.length ? `<div class="card-panel">
       <h3>Settings</h3>
       ${cfgFieldsHTML(g, room.cfg, !S.isHost)}
-    </div>
+    </div>` : ''}
     ${S.isHost ? `<button class="btn primary big" id="start">${filled < seats.length ? 'Fill open seats with bots & start' : 'Start game'}</button>` : '<p class="center muted">Waiting for the host to start…</p>'}
     <button class="btn ghost" data-rules="${g.id}">Rules</button>
   `, { back: true });
