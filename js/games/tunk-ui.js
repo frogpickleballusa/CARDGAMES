@@ -155,9 +155,9 @@ export function render(root, ctx) {
     const chips = order.map((s) => `<span class="gchip ${s === pub.turn ? 'now' : ''}">${s === me ? 'You' : esc(names[s])}: <b>${pub.guesses[s] ? rankTxt(pub.guesses[s]) : s === pub.turn ? '…' : '–'}</b></span>`).join('');
     controls = `<div class="guess-panel">
       <div class="guess-title">🎯 Guess the top card!</div>
-      <div class="hint">Closest rank goes first (A = 1 … K = 13). Ties go to whoever guessed earlier. ${order[0] == null ? '' : pub.handNo > 1 ? `${order[0] === me ? 'You lost last hand, so you guess' : `<b>${esc(names[order[0]])}</b> lost last hand and guesses`} first.` : `${order[0] === me ? 'You guess' : `<b>${esc(names[order[0]])}</b> guesses`} first.`}</div>
+      <div class="hint">Closest rank goes first (A = 1 … K = 13). No repeats. Ties go to whoever guessed earlier. ${order[0] == null ? '' : pub.handNo > 1 ? `${order[0] === me ? 'You lost last hand, so you guess' : `<b>${esc(names[order[0]])}</b> lost last hand and guesses`} first.` : `${order[0] === me ? 'You guess' : `<b>${esc(names[order[0]])}</b> guesses`} first.`}</div>
       <div class="gchips">${chips}</div>
-      ${pub.turn === me ? `<div class="rank-grid">${RANK_LIST.map((r) => `<button class="rank-btn ${taken.has(r) ? 'taken' : ''}" data-guess="${r}">${rankTxt(r)}</button>`).join('')}</div>` : `<div class="hint">Waiting for <b>${esc(names[pub.turn])}</b> to guess…</div>`}
+      ${pub.turn === me ? `<div class="rank-grid">${RANK_LIST.map((r) => `<button class="rank-btn" ${taken.has(r) ? 'disabled' : `data-guess="${r}"`}>${rankTxt(r)}</button>`).join('')}</div>` : `<div class="hint">Waiting for <b>${esc(names[pub.turn])}</b> to guess…</div>`}
     </div>`;
   } else if (pub.turn === me && pub.phase === 'turn') {
     controls = `<div class="tk-controls">
