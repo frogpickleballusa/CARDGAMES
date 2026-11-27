@@ -1,7 +1,7 @@
 // Card Night service worker: lets the app install and open offline.
 // Network-first for the app's own files, so updates show up right away;
 // falls back to the cached copy when offline. Supabase/fonts are not cached here.
-const CACHE = 'card-night-v5';
+const CACHE = 'card-night-v6';
 const SHELL = ['./', './index.html', './css/style.css', './js/app.js', './js/cards.js', './js/host.js', './js/fx.js', './js/config.js',
   './js/games/gongzhu.js', './js/games/gongzhu-ui.js', './js/games/literature.js', './js/games/literature-ui.js',
   './js/games/secrethitler.js', './js/games/secrethitler-ui.js',
@@ -19,7 +19,8 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then((res) => {
+    // 'no-cache' = always ask GitHub if the file changed (it otherwise reuses copies for up to 10 minutes)
+    fetch(e.request, { cache: 'no-cache' }).then((res) => {
       const copy = res.clone();
       caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
       return res;
