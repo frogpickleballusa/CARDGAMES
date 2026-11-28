@@ -2,6 +2,7 @@ import gongzhu from './games/gongzhu.js';
 import literature from './games/literature.js';
 import secrethitler from './games/secrethitler.js';
 import tunk from './games/tunk.js';
+import guandan from './games/guandan.js';
 import { Host } from './host.js';
 import { esc, cardHTML } from './cards.js';
 import { PIG, LAMB } from './games/gongzhu-ui.js';
@@ -9,7 +10,7 @@ import { fishSVG, PALETTE } from './games/literature-ui.js';
 import { policyCard } from './games/secrethitler-ui.js';
 
 // ---- Add new games here ----
-const GAMES = { gongzhu, literature, secrethitler, tunk };
+const GAMES = { guandan, gongzhu, literature, secrethitler, tunk };
 
 const BOT_NAMES = ['Panda Bot', 'Tiger Bot', 'Koi Bot', 'Crane Bot', 'Mochi Bot', 'Lotus Bot', 'Dragon Bot', 'Bao Bot', 'Boba Bot', 'Kimchi Bot'];
 const $app = document.getElementById('app');
@@ -116,6 +117,7 @@ const TILE_ART = {
     <span class="art-fish f1">${fishSVG(PALETTE[0][0])}</span><span class="art-fish f2">${fishSVG(PALETTE[1][1])}</span><span class="art-bub"><i></i><i></i><i></i></span></div>`,
   secrethitler: () => `<div class="art-sh"><span class="art-pol p1">${policyCard('L')}</span><span class="art-pol p2">${policyCard('F')}</span>
     <span class="art-ballot ja">JA!</span><span class="art-ballot nein">NEIN</span></div>`,
+  guandan: () => `<div class="art-gd"><span class="art-nest"></span>${['y', 'b', 'y'].map((t, i) => `<span class="art-egg e${i}"><svg viewBox="0 0 68 80"><path d="M34 3C17 3 5 29 5 48c0 17 13 29 29 29s29-12 29-29C63 29 51 3 34 3z" fill="${t === 'y' ? '#fff3c4' : '#c9f0f7'}" stroke="${t === 'y' ? '#e9b949' : '#7fc8d8'}" stroke-width="2.5"/><ellipse cx="26" cy="40" rx="3.2" ry="4" fill="#3b2a22"/><ellipse cx="42" cy="40" rx="3.2" ry="4" fill="#3b2a22"/><circle cx="18" cy="48" r="4" fill="#ff9fb0" opacity=".55"/><circle cx="50" cy="48" r="4" fill="#ff9fb0" opacity=".55"/><path d="M29 47q5 5 10 0" stroke="#3b2a22" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg></span>`).join('')}<span class="art-chick">🐣</span></div>`,
   tunk: () => `<div class="art-tk"><span class="art-neon">TUNK!</span><span class="art-fan">${['AH', '2S', '3D'].map((c, i) => `<span style="--k:${i - 1}">${cardHTML(c, { small: true })}</span>`).join('')}</span><span class="art-note">♪</span><span class="art-note n2">♫</span></div>`,
 };
 const playersText = (g) => (g.seatOptions.length > 1 ? `${g.seatOptions[0]}–${g.seatOptions[g.seatOptions.length - 1]} players` : `${g.seatOptions[0]} players`);

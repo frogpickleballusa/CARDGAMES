@@ -3,6 +3,7 @@
 A multi-game card web app. Players pick a game on the home screen, create or join a room, and bots fill any empty seats.
 
 Games:
+- **Guandan** (掼蛋, "throw eggs"): 4/6/8 players, 2 teams. The rules engine and bots in `js/games/guandan/` are copied unchanged from the GUANDAN repo (the Guandan Table site), and `js/games/guandan.js` adapts them to Card Night.
 - **Gongzhu** (拱猪, Chase the Pig): 4 players
 - **Literature** (Fish): 6 or 8 players, 2 teams
 - **Secret Hitler**: 5–10 players, hidden roles, with chat and claim buttons (fan-made, non-commercial; original game CC BY-NC-SA 4.0)
