@@ -98,6 +98,19 @@ function finishHand(f) {
   } else f.phase = 'handEnd';
 }
 
+export const RULES_HTML = `
+    <p><b>4 players, every player for themselves.</b> 52 cards, 13 each. No trumps. You must follow the suit that was led if you can. The highest card of the led suit wins the trick, and the winner leads next.</p>
+    <p>Only these cards score:</p>
+    <ul>
+      <li><b>Q♠ the Pig</b>: −100</li>
+      <li><b>J♦ the Sheep</b>: +100</li>
+      <li><b>10♣ the Transformer</b>: doubles your other points. If it's your only scoring card, it's +50.</li>
+      <li><b>Hearts</b>: A −50, K −40, Q −30, J −20, 10 through 5 −10 each, 4/3/2 are 0. All the hearts together are −200.</li>
+    </ul>
+    <p><b>Collect all 13 hearts</b> and they're worth +200 instead. Take <b>all 16 scoring cards</b> for the grand-slam bonus.</p>
+    <p><b>Exposing (亮牌):</b> before play you can show A♥, Q♠, J♦ or 10♣ to double that card's value. You can't play an exposed card the first time its suit is led unless it's your only card in that suit.</p>
+    <p>Scores carry over. The game ends when someone reaches the target score, and the highest total wins.</p>`;
+
 const game = {
   id: 'gongzhu',
   name: 'Gongzhu',
@@ -113,18 +126,7 @@ const game = {
   ],
   defaultCfg: () => ({ expose: true, firstLead: '2C', grandSlam: 800, target: -1000, maxHands: 0 }),
   teamOf: () => null,
-  rulesHTML: `
-    <p><b>4 players, every player for themselves.</b> 52 cards, 13 each. No trumps. You must follow the suit that was led if you can. The highest card of the led suit wins the trick, and the winner leads next.</p>
-    <p>Only these cards score:</p>
-    <ul>
-      <li><b>Q♠ the Pig</b>: −100</li>
-      <li><b>J♦ the Sheep</b>: +100</li>
-      <li><b>10♣ the Transformer</b>: doubles your other points. If it's your only scoring card, it's +50.</li>
-      <li><b>Hearts</b>: A −50, K −40, Q −30, J −20, 10 through 5 −10 each, 4/3/2 are 0. All the hearts together are −200.</li>
-    </ul>
-    <p><b>Collect all 13 hearts</b> and they're worth +200 instead. Take <b>all 16 scoring cards</b> for the grand-slam bonus.</p>
-    <p><b>Exposing (亮牌):</b> before play you can show A♥, Q♠, J♦ or 10♣ to double that card's value. You can't play an exposed card the first time its suit is led unless it's your only card in that suit.</p>
-    <p>Scores carry over. The game ends when someone reaches the target score, and the highest total wins.</p>`,
+  rulesHTML: RULES_HTML,
 
   init(cfg, n, names) {
     const f = { cfg: { ...game.defaultCfg(), ...cfg }, names, scores: [0, 0, 0, 0], history: [], handNo: 0, winners: null };

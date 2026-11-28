@@ -2,6 +2,7 @@
 import { suitOf, rankOf, rankVal, cardHTML, cardLabel, esc } from '../cards.js';
 import { fx, mark, active, flyBetween, popAt } from '../fx.js';
 import { applyHandHide } from '../handhide.js';
+import { RULES_HTML } from './gongzhu.js';
 
 const N = 4;
 const SPECIAL = ['AH', 'QS', 'JD', 'TC'];
@@ -132,8 +133,16 @@ function valuesHTML(pub, names) {
   }).join('');
   const pop = ui.valuesPop ? 'a-pop' : ''; // pop in once when opened, not on every update after
   ui.valuesPop = false;
+  const tabs = `<div class="gz-tabs"><button class="gz-tab ${ui.showValues === 'rules' ? 'on' : ''}" data-act="tabRules">📖 Rules</button><button class="gz-tab ${ui.showValues !== 'rules' ? 'on' : ''}" data-act="tabValues">🃏 Card values</button></div>`;
+  if (ui.showValues === 'rules') {
+    return `<div class="modal" data-act="closeValues"><div class="modal-box wide gz-modal gz-values gz-rules ${pop}">
+    ${tabs}
+    <div class="rules">${RULES_HTML}</div>
+    <button class="btn" data-act="closeValues">Close</button>
+  </div></div>`;
+  }
   return `<div class="modal" data-act="closeValues"><div class="modal-box wide gz-modal gz-values ${pop}">
-    <h3>🃏 Card values</h3>
+    ${tabs}
     <p class="muted sm">Only these 16 cards score. Exposed cards count double. Faded cards have already been taken this hand.</p>
     <h4>Special cards</h4>
     ${row('QS', '🐷 Q♠ the Pig', -100, 'The worst card to take.', '−200')}
@@ -250,7 +259,7 @@ export function render(root, ctx) {
     root.innerHTML = '<div class="gz gz2"><div class="gz-body"></div><div class="gz-modal-host"></div></div>';
   }
   root.querySelector('.gz-body').innerHTML = `
-    <div class="gz-bar"><span>Hand ${pub.handNo} · game ends at ${pub.cfg.target}</span><span class="gz-bar-btns"><button class="btn sm" data-act="values">🃏 Card values</button><button class="btn sm" data-act="scores">Score sheet</button></span></div>
+    <div class="gz-bar"><span>Hand ${pub.handNo} · game ends at ${pub.cfg.target}</span><span class="gz-bar-btns"><button class="btn sm" data-act="rules">📖 Rules</button><button class="btn sm" data-act="values">🃏 Values</button><button class="btn sm" data-act="scores">📊 Scores</button></span></div>
     <div class="gz-table">
       ${[0, 1, 2, 3].filter((s) => s !== me).map(seatBox).join('')}
       <div class="gz-center"><div class="felt-oval"></div>${center}</div>
@@ -283,7 +292,10 @@ export function render(root, ctx) {
       else if (a === 'next') send({ type: 'next' });
       else if (a === 'restart') send({ type: 'restart' });
       else if (a === 'scores') { ui.showScores = true; render(root, ctx); }
-      else if (a === 'values') { ui.showValues = true; ui.valuesPop = true; render(root, ctx); }
+      else if (a === 'values') { ui.showValues = 'values'; ui.valuesPop = true; render(root, ctx); }
+      else if (a === 'rules') { ui.showValues = 'rules'; ui.valuesPop = true; render(root, ctx); }
+      else if (a === 'tabRules') { ui.showValues = 'rules'; render(root, ctx); }
+      else if (a === 'tabValues') { ui.showValues = 'values'; render(root, ctx); }
       else if (a === 'closeValues' && (t.tagName === 'BUTTON' || e.target === t)) { ui.showValues = false; render(root, ctx); }
       else if (a === 'closeScores' && (t.tagName === 'BUTTON' || e.target === t)) { ui.showScores = false; render(root, ctx); }
     }

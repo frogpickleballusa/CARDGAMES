@@ -1022,3 +1022,9 @@ body.paused #overlay .modal { z-index: 70; }
 .cv-heart.is-exp { box-shadow: inset 0 0 0 2px #f3c34f; }
 .cv-heart .card { width: 36px; height: 50px; }
 .cv-heart b { font-size: 13px; }
+.gz-tabs { display: flex; gap: 6px; background: rgba(0,0,0,.2); padding: 4px; border-radius: 14px; }
+.gz-tab { flex: 1; border: 0; border-radius: 10px; padding: 9px 6px; font: inherit; font-weight: 700; color: inherit; background: transparent; cursor: pointer; opacity: .7; transition: background .2s, opacity .2s; }
+.gz-tab.on { background: rgba(255,255,255,.14); opacity: 1; }
+.gz-rules .rules p, .gz-rules .rules li { line-height: 1.5; }
+.gz-rules .rules ul { padding-left: 20px; margin: 4px 0; }
+.gz-bar-btns { flex-wrap: nowrap; gap: 4px; } .gz-bar-btns .btn.sm { padding-left: 9px; padding-right: 9px; white-space: nowrap; }
