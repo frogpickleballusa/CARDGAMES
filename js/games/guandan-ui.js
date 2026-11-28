@@ -269,7 +269,7 @@ export function render(root, ctx) {
   let status = '';
   if (pub.phase === 'return') {
     if (priv?.payOpts) status = '🎁 <b>Pay tribute:</b> pick one of your highest cards (outlined), then tap Confirm.';
-    else if (priv?.returnable) status = '🎁 <b>Give a card back:</b> pick a card of 10 or lower (no jokers or wilds), then tap Confirm.';
+    else if (priv?.returnable) status = '🎁 <b>Give a card back:</b> pick a card of 10 or lower (no jokers, and none of the level cards being played), then tap Confirm.';
     else status = 'Waiting for the tribute to finish…';
   } else if (playing && !paused) {
     if (myTurn) status = (pub.last ? `<b class="gold">Your turn!</b> Beat the ${comboText(pub.last.c).toLowerCase()} or pass.` : '<b class="gold">Your lead!</b> Play any combination.') + ' <span class="gd-cdme" data-cd></span>';

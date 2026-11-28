@@ -49,7 +49,7 @@ const game = {
     <p><b>The level card:</b> each hand is played at the winning team's level (e.g. 7s). That rank is the highest normal card (above A, below jokers), and the <b>heart of that rank is wild</b>. It can stand in for any card except a joker.</p>
     <p><b>What you can play:</b> single, pair, triple, full house (3+2), straight (5 in a row), tube (3 pairs in a row), plate (2 triples in a row). Follow the same shape with a higher one, or pass. A–2–3–4–5 counts as a straight.</p>
     <p><b>Bombs</b> beat everything else: 4+ of a kind (more cards beat fewer), a straight flush beats a 5-card bomb, and the <b>joker bomb</b> (every joker in play) beats all.</p>
-    <p><b>Tribute:</b> after the first hand, the losing team's last finishers give their highest card to the winners, who give back a card of 10 or lower. There's no tribute if the payers hold all the big jokers.</p>
+    <p><b>Tribute:</b> after the first hand, the losing team's last finishers give their highest card to the winners, who give back a card of 10 or lower (not a joker or a card of the level being played, e.g. no 3s when playing 3s). There's no tribute if the payers hold all the big jokers.</p>
     <p><b>Take-backs:</b> right after your own move you can ask to take it back. The host can undo their own move straight away; anyone else's request waits for the host to approve or deny it.</p>
     <p><b>Turn timer</b> (if on): when your time runs out you pass automatically, or if you were leading, the lead moves to the next player. There's no timer on the very first play of the game; every other turn is timed, including leading a new trick or a new hand.</p>
     <p>Swipe sideways across your cards to flip them face down (swipe again to show them).</p>

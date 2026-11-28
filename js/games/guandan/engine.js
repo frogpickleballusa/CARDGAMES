@@ -237,10 +237,11 @@
     }
   }
 
-  // A tribute receiver must hand back a card of 10 or lower (any card if they hold none).
+  // A tribute receiver must hand back a card of 10 or lower, never a joker or a card of the level
+  // being played (e.g. no 3s when 3s are high). Any card is allowed if they hold none of those.
   function returnable(S, seat) {
     const h = S.hands[seat];
-    const low = h.filter(id => { const c = P(id); return c.s !== 'J' && !isWild(c, S.L) && c.r <= 10; });
+    const low = h.filter(id => { const c = P(id); return c.s !== 'J' && c.r !== S.L && c.r <= 10; });
     return low.length ? low : h;
   }
   function giveBack(S, seat, id) {
@@ -248,7 +249,7 @@
     const x = S.tribute.find(t => typeof t === 'object' && t.to === seat && !t.back);
     if (!x) return 'You have already given your card back.';
     if (!x.gave) return 'Wait until your tribute card arrives.';
-    if (!returnable(S, seat).includes(id)) return 'Give back a card of 10 or lower (not a joker or wild).';
+    if (!returnable(S, seat).includes(id)) return 'Give back a card of 10 or lower (not a joker or a card of the level being played).';
     S.hands[seat] = S.hands[seat].filter(c => c !== id);
     S.hands[x.from] = sortHand([...S.hands[x.from], id], S.L);
     x.back = id;

@@ -108,6 +108,44 @@ function runQueue(root) {
   }
 }
 
+// Cheat sheet: what every scoring card is worth, with this hand's exposed cards doubled and
+// a note of who has already taken each one.
+function valuesHTML(pub, names) {
+  const exp = new Set(pub.exposed.flat());
+  const takenBy = {};
+  pub.captured.forEach((cs, s) => cs.forEach((c) => { takenBy[c] = s; }));
+  const fmt = (v) => (v > 0 ? '+' + v : String(v));
+  const row = (c, title, base, note, expNote) => {
+    const isExp = exp.has(c);
+    const who = takenBy[c] != null ? `<span class="cv-taken">taken by ${esc(names[takenBy[c]])}</span>` : '';
+    return `<div class="cv-row ${isExp ? 'is-exp' : ''} ${takenBy[c] != null ? 'is-taken' : ''}">
+      <span class="cv-card">${cardHTML(c, { small: true })}</span>
+      <span class="cv-text"><b>${title}</b><span class="muted">${note}</span>${isExp ? `<span class="cv-exp">Exposed this hand: ${expNote}</span>` : ''}${who}</span>
+      <span class="cv-val ${base < 0 ? 'neg' : base > 0 ? 'pos' : ''}">${isExp && typeof base === 'number' ? fmt(base * 2) : typeof base === 'number' ? fmt(base) : base}</span>
+    </div>`;
+  };
+  const hearts = ['AH', 'KH', 'QH', 'JH', 'TH', '9H', '8H', '7H', '6H', '5H', '4H', '3H', '2H'];
+  const hv = { A: -50, K: -40, Q: -30, J: -20, T: -10, 9: -10, 8: -10, 7: -10, 6: -10, 5: -10, 4: 0, 3: 0, 2: 0 };
+  const heartCells = hearts.map((c) => {
+    const v = hv[rankOf(c)] * (c === 'AH' && exp.has('AH') ? 2 : 1);
+    return `<div class="cv-heart ${takenBy[c] != null ? 'is-taken' : ''} ${c === 'AH' && exp.has('AH') ? 'is-exp' : ''}">${cardHTML(c, { small: true })}<b class="${v < 0 ? 'neg' : ''}">${v === 0 ? '0' : v}</b></div>`;
+  }).join('');
+  const pop = ui.valuesPop ? 'a-pop' : ''; // pop in once when opened, not on every update after
+  ui.valuesPop = false;
+  return `<div class="modal" data-act="closeValues"><div class="modal-box wide gz-modal gz-values ${pop}">
+    <h3>🃏 Card values</h3>
+    <p class="muted sm">Only these 16 cards score. Exposed cards count double. Faded cards have already been taken this hand.</p>
+    <h4>Special cards</h4>
+    ${row('QS', '🐷 Q♠ the Pig', -100, 'The worst card to take.', '−200')}
+    ${row('JD', '🐑 J♦ the Sheep', 100, 'The only card worth plus points.', '+200')}
+    ${row('TC', '🔄 10♣ the Transformer', '×2', 'Doubles all your other points this hand. If it’s the only scoring card you took, it’s +50.', 'quadruples your points instead (or +100 on its own)')}
+    <h4>Hearts</h4>
+    <div class="cv-hearts">${heartCells}</div>
+    <p class="muted sm">All 13 hearts add up to −200. If you take <b>all 13 hearts</b> they’re worth <b>+200</b> instead.${pub.cfg.grandSlam ? ` Take <b>all 16 scoring cards</b> for <b>+${pub.cfg.grandSlam}</b>.` : ''}${exp.has('AH') ? ' A♥ is exposed this hand, so it’s −100.' : ''}</p>
+    <button class="btn" data-act="closeValues">Close</button>
+  </div></div>`;
+}
+
 export function render(root, ctx) {
   const { pub, priv, mySeat, send, isHost, seats } = ctx;
   const me = mySeat ?? 0;
@@ -206,11 +244,13 @@ export function render(root, ctx) {
       <button class="btn" data-act="closeScores">Close</button></div></div>`;
   }
 
+  if (ui.showValues) modal = valuesHTML(pub, names);
+
   if (!root.querySelector('.gz-body')) {
     root.innerHTML = '<div class="gz gz2"><div class="gz-body"></div><div class="gz-modal-host"></div></div>';
   }
   root.querySelector('.gz-body').innerHTML = `
-    <div class="gz-bar"><span>Hand ${pub.handNo} · game ends at ${pub.cfg.target}</span><button class="btn sm" data-act="scores">Score sheet</button></div>
+    <div class="gz-bar"><span>Hand ${pub.handNo} · game ends at ${pub.cfg.target}</span><span class="gz-bar-btns"><button class="btn sm" data-act="values">🃏 Card values</button><button class="btn sm" data-act="scores">Score sheet</button></span></div>
     <div class="gz-table">
       ${[0, 1, 2, 3].filter((s) => s !== me).map(seatBox).join('')}
       <div class="gz-center"><div class="felt-oval"></div>${center}</div>
@@ -243,6 +283,8 @@ export function render(root, ctx) {
       else if (a === 'next') send({ type: 'next' });
       else if (a === 'restart') send({ type: 'restart' });
       else if (a === 'scores') { ui.showScores = true; render(root, ctx); }
+      else if (a === 'values') { ui.showValues = true; ui.valuesPop = true; render(root, ctx); }
+      else if (a === 'closeValues' && (t.tagName === 'BUTTON' || e.target === t)) { ui.showValues = false; render(root, ctx); }
       else if (a === 'closeScores' && (t.tagName === 'BUTTON' || e.target === t)) { ui.showScores = false; render(root, ctx); }
     }
   };

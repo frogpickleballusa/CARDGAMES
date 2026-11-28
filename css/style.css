@@ -1002,3 +1002,23 @@ body.paused .top { z-index: 61; }
 @keyframes pauseBox { from { transform: scale(.85) translateY(10px); opacity: 0; } }
 @keyframes pauseBob { 50% { transform: translateY(-4px); } }
 body.paused #overlay .modal { z-index: 70; }
+
+/* Gongzhu card-values cheat sheet */
+.gz-bar-btns { display: inline-flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.gz-values h4 { margin: 6px 0 0; }
+.cv-row { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 12px; background: rgba(255,255,255,.06); }
+.cv-row.is-exp { box-shadow: inset 0 0 0 2px #f3c34f; }
+.cv-row.is-taken .cv-card, .cv-heart.is-taken .card { opacity: .4; filter: grayscale(.6); }
+.cv-card .card { width: 40px; height: 56px; }
+.cv-text { display: flex; flex-direction: column; gap: 1px; font-size: 14px; line-height: 1.3; }
+.cv-text .muted { font-size: 12.5px; }
+.cv-exp { font-size: 12px; color: #f3c34f; font-weight: 600; }
+.cv-taken { font-size: 12px; opacity: .8; font-style: italic; }
+.cv-val { font-weight: 800; font-size: 18px; min-width: 48px; text-align: right; }
+.cv-val.neg, .cv-heart b.neg { color: #ff8a8a; }
+.cv-val.pos { color: #7ee08a; }
+.cv-hearts { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cv-heart { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 0; border-radius: 10px; background: rgba(255,255,255,.06); }
+.cv-heart.is-exp { box-shadow: inset 0 0 0 2px #f3c34f; }
+.cv-heart .card { width: 36px; height: 50px; }
+.cv-heart b { font-size: 13px; }
