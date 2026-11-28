@@ -107,6 +107,9 @@ export class Host {
     });
   }
 
+  // Show the new state on this device right away, then save it in the background.
+  // Saves run one at a time in order; if several pile up, only the newest state is written
+  // (it contains everything), so a slow connection never holds up the game.
   async publish({ clear = false, status = null, seats = false }) {
     const pub = this.game.publicView(this.full);
     this.onView?.(pub, this.game.privateView(this.full, this.mySeat), this.seats);
@@ -114,16 +117,37 @@ export class Host {
     const hands = this.seats
       .map((s, i) => (s && !s.bot && s.uid ? { seat: i, uid: s.uid, view: this.game.privateView(this.full, i) } : null))
       .filter(Boolean);
-    let tries = 0;
-    for (;;) {
-      try {
-        await this.net.hostSave({ code: this.code, seats: seats ? this.seats : null, status, pub, full: this.full, hands, clear });
-        return;
-      } catch (e) {
-        if (++tries >= 3) throw e;
-        await new Promise((r) => setTimeout(r, 800 * tries));
+    const prev = this.pendingSave;
+    this.pendingSave = {
+      code: this.code, pub, full: JSON.parse(JSON.stringify(this.full)), hands,
+      seats: seats || prev?.seats ? this.seats : null,
+      status: status ?? prev?.status ?? null,
+      clear: clear || !!prev?.clear,
+    };
+    if (!this.saving) this.saveLoop();
+  }
+
+  async saveLoop() {
+    this.saving = true;
+    while (this.pendingSave) {
+      const p = this.pendingSave;
+      this.pendingSave = null;
+      for (let tries = 0; ; tries++) {
+        try {
+          await this.net.hostSave(p);
+          break;
+        } catch (e) {
+          if (tries >= 4) { this.onError?.('Connection problem: ' + e.message); break; }
+          await new Promise((r) => setTimeout(r, 600 * (tries + 1)));
+        }
       }
     }
+    this.saving = false;
+  }
+
+  // Resolves once everything published so far has been saved (used before leaving).
+  async flush() {
+    while (this.saving || this.pendingSave) await new Promise((r) => setTimeout(r, 50));
   }
 
   stop() {

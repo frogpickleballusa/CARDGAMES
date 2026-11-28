@@ -178,8 +178,8 @@ const game = {
   },
 
   botDelay(f) {
-    if (f.justFinishedTrick) return 1600;
-    return f.phase === 'expose' ? 400 : 750;
+    if (f.justFinishedTrick) return 1350;
+    return f.phase === 'expose' ? 350 : 550;
   },
 
   bot(f, seat) {

@@ -269,7 +269,7 @@ const game = {
   optional(f) {
     return Object.keys(f.claimable).map(Number);
   },
-  botDelay: (f) => (f.phase === 'vote' ? 700 : 1400),
+  botDelay: (f) => (f.phase === 'vote' ? 500 : 1000),
   bot: botMove,
 
   publicView(f) {

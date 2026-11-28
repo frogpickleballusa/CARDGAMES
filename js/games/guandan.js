@@ -78,7 +78,7 @@ const game = {
     }
     return [];
   },
-  botDelay: (f) => (f.phase === 'return' ? 900 : f.last ? 1000 : 1400),
+  botDelay: (f) => (f.phase === 'return' ? 700 : f.last ? 750 : 1000),
 
   bot(f, seat) {
     if (f.phase === 'return') {

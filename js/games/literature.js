@@ -160,7 +160,7 @@ const game = {
     if (f.phase === 'play' || f.phase === 'pass') return [f.turn];
     return [];
   },
-  botDelay: () => 1300,
+  botDelay: () => 950,
   bot: botMove,
 
   publicView(f) {

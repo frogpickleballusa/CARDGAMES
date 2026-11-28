@@ -189,7 +189,7 @@ const game = {
   pending(f) {
     return f.phase === 'turn' || f.phase === 'draw' || f.phase === 'guess' ? [f.turn] : [];
   },
-  botDelay: (f) => (f.phase === 'draw' ? 700 : f.phase === 'guess' ? 900 : (f.log.length && f.log[f.log.length - 1].t === 'guessWin' ? 2200 : 1100)),
+  botDelay: (f) => (f.phase === 'draw' ? 450 : f.phase === 'guess' ? 650 : (f.log.length && f.log[f.log.length - 1].t === 'guessWin' ? 1700 : 750)),
   bot: botMove,
 
   publicView(f) {
