@@ -144,7 +144,7 @@ let cdTimer = null;
 function tickCountdown(root) {
   const pub = ui.pub;
   const els = root.querySelectorAll('[data-cd]');
-  const d = pub && typeof pub.timer === 'number' && pub.timer > 0 && pub.phase === 'play' && !pub.undoReq && !(!pub.log?.length && !pub.last);
+  const d = pub && typeof pub.timer === 'number' && pub.timer > 0 && pub.phase === 'play' && !pub.undoReq && !(pub.hand === 1 && !pub.log?.length && !pub.last);
   if (!d) { els.forEach((e) => { e.textContent = ''; }); return; }
   const key = `${pub.hand}:${pub.turn}:${pub.lastEvent?.k}`;
   if (key !== ui.cdKey) { ui.cdKey = key; ui.cdStart = Date.now(); }

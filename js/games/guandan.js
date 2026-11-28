@@ -51,7 +51,7 @@ const game = {
     <p><b>Bombs</b> beat everything else: 4+ of a kind (more cards beat fewer), a straight flush beats a 5-card bomb, and the <b>joker bomb</b> (every joker in play) beats all.</p>
     <p><b>Tribute:</b> after the first hand, the losing team's last finishers give their highest card to the winners, who give back a card of 10 or lower. There's no tribute if the payers hold all the big jokers.</p>
     <p><b>Take-backs:</b> right after your own move you can ask to take it back. The host can undo their own move straight away; anyone else's request waits for the host to approve or deny it.</p>
-    <p><b>Turn timer</b> (if on): when your time runs out you pass automatically, or if you were leading, the lead moves to the next player. There's no timer on the first play of each hand.</p>
+    <p><b>Turn timer</b> (if on): when your time runs out you pass automatically, or if you were leading, the lead moves to the next player. There's no timer on the very first play of the game; every other turn is timed, including leading a new trick or a new hand.</p>
     <p>Swipe sideways across your cards to flip them face down (swipe again to show them).</p>
     <p class="muted sm">Rules engine from the Guandan Table site.</p>`,
 
@@ -128,11 +128,11 @@ const game = {
     throw new Error('Unknown action');
   },
 
-  // Turn timer: no timer on the first play of each hand.
+  // Turn timer: no timer on the very first play of the game; every other turn (including new tricks and new hands) is timed.
   deadline(f) {
     const secs = typeof f.timer === 'number' ? f.timer : 0;
     if (!secs || f.phase !== 'play' || f.undoReq) return null;
-    if (!f.log?.length && !f.last) return null; // no timer on the first play of each hand
+    if (f.hand === 1 && !f.log?.length && !f.last) return null; // no timer on the very first play of the game
     return { seat: f.turn, at: (f.turnAt || Date.now()) + secs * 1000 };
   },
 
