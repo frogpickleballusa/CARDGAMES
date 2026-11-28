@@ -1,6 +1,7 @@
 // Literature UI — a cozy library, with tropical fish (it's Go Fish's clever cousin).
 import { SUIT_SYM, SUIT_NAME, suitOf, rankOf, cardHTML, cardLabel, esc, RANKS } from '../cards.js';
 import { fx, mark, flyBetween, popAt } from '../fx.js';
+import { applyHandHide } from '../handhide.js';
 
 const LOW = ['2', '3', '4', '5', '6', '7'];
 const HIGH = ['9', 'T', 'J', 'Q', 'K', 'A'];
@@ -221,6 +222,7 @@ export function render(root, ctx) {
       <h3 class="center">${myResult}</h3>
       <p class="center"><span class="team0txt">${TEAM_NAMES[0]}</span> <b>${pub.scores[0]}</b> – <b>${pub.scores[1]}</b> <span class="team1txt">${TEAM_NAMES[1]}</span></p>
       ${isHost ? '<button class="btn primary" data-act="restart">Play again</button>' : '<p class="muted center">Waiting for the host to start a new game.</p>'}
+      <button class="btn ghost" data-peek="1">👀 See the table</button>
     </div></div>`;
   }
 
@@ -236,6 +238,7 @@ export function render(root, ctx) {
     ${modal}
   </div>`;
   runQueue(root, me);
+  applyHandHide(root, 'literature', '.lit-hand', '.card');
 
   root.onclick = (e) => {
     if (e.target.closest('[data-log]')) { ui.logOpen = !ui.logOpen; return; }

@@ -488,6 +488,21 @@ async function leave() {
   render();
 }
 
+// ---------- "See the table" on results screens ----------
+// Hides the results pop-up so everyone can look at the final play; a pill brings it back.
+const peekPill = document.createElement('button');
+peekPill.id = 'peekPill';
+peekPill.className = 'btn primary';
+peekPill.textContent = '📋 Show results';
+document.body.appendChild(peekPill);
+peekPill.onclick = () => document.body.classList.remove('peek');
+document.addEventListener('click', (e) => {
+  if (e.target.closest('[data-peek]')) { e.stopPropagation(); document.body.classList.add('peek'); }
+}, true);
+// a new results screen (or leaving the game) always shows normally
+new MutationObserver(() => { if (!document.querySelector('#game-root .modal')) document.body.classList.remove('peek'); })
+  .observe(document.getElementById('app'), { childList: true, subtree: true });
+
 // ---------- installable web app ----------
 if ('serviceWorker' in navigator) {
   // When a new version is published, the new service worker takes over and we reload once to show it.

@@ -17,6 +17,7 @@ export class Host {
     return this.enqueue(async () => {
       this.full = this.game.init(this.cfg, this.seats.length, this.names());
       this.full._lastAction = this.full._lastAction || 0;
+      this.full.hostSeat = this.mySeat;
       await this.publish({ clear: true, status: 'playing', seats: true });
       this.scheduleBots();
     });
@@ -24,6 +25,7 @@ export class Host {
 
   resume(full) {
     this.full = full;
+    this.full.hostSeat = this.mySeat;
     return this.enqueue(async () => {
       await this.publish({ status: 'playing' });
       if (this.net) {
@@ -63,6 +65,7 @@ export class Host {
       const last = this.full?._lastAction || 0;
       this.full = this.game.init(this.cfg, this.seats.length, this.names());
       this.full._lastAction = last;
+      this.full.hostSeat = this.mySeat;
     } else {
       try {
         this.game.act(this.full, seat, action);
@@ -76,7 +79,23 @@ export class Host {
     this.scheduleBots();
   }
 
+  // Turn timer: games that have one report a deadline; when a human's time runs out the host plays a time-out for them.
+  scheduleTimer() {
+    clearTimeout(this.turnTimer);
+    if (!this.full || !this.game.deadline) return;
+    const d = this.game.deadline(this.full);
+    if (!d || this.seats[d.seat]?.bot) return;
+    this.turnTimer = setTimeout(() => this.enqueue(async () => {
+      const now = this.game.deadline(this.full);
+      if (!now || now.seat !== d.seat || now.at !== d.at) return;
+      try { this.game.act(this.full, d.seat, { type: 'timeout' }); } catch (e) { return; }
+      await this.publish({});
+      this.scheduleBots();
+    }), Math.max(0, d.at - Date.now()));
+  }
+
   scheduleBots() {
+    this.scheduleTimer();
     clearTimeout(this.botTimer);
     if (!this.full) return;
     const botSeat = () => {
@@ -152,6 +171,7 @@ export class Host {
 
   stop() {
     clearTimeout(this.botTimer);
+    clearTimeout(this.turnTimer);
     this.full = null;
   }
 }

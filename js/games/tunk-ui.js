@@ -1,6 +1,7 @@
 // Tunk UI — a smoky jazz-lounge table with flying cards and a big "TUNK!" stamp.
 import { cardHTML, backHTML, esc } from '../cards.js';
 import { fx, mark, active, flyBetween, popAt } from '../fx.js';
+import { applyHandHide } from '../handhide.js';
 import { total, discardKind, pickable } from './tunk-rules.js';
 
 let ui = { sel: new Set(), order: [], prevLog: 0, prevHand: null, queue: [], rects: {}, showScores: false };
@@ -209,6 +210,7 @@ export function render(root, ctx) {
       ${over ? `<p class="winner-line">🏆 Winner: <b>${pub.winners.map((w) => esc(names[w])).join(' & ')}</b> with the lowest score</p>` : ''}
       <table class="results"><tr><th>Player</th><th>Hand</th><th>Total</th><th>+</th><th>Score</th></tr>${rows}</table>
       ${over ? (isHost ? '<button class="btn primary" data-act="restart">Play again</button>' : '<p class="muted">Waiting for the host to start a new game.</p>') : '<button class="btn primary" data-act="next">Deal next hand</button>'}
+      <button class="btn ghost" data-peek="1">👀 See the table</button>
     </div></div>`;
   }
   if (ui.showScores) {
@@ -234,6 +236,7 @@ export function render(root, ctx) {
   const host = root.querySelector('.tk-modal-host');
   if (host._html !== modal) { host.innerHTML = modal; host._html = modal; }
   runQueue(root, me);
+  applyHandHide(root, 'tunk', '.tk-hand', '.card');
 
   root.onclick = (e) => {
     const t = e.target.closest('[data-pick],[data-draw],[data-act],[data-guess]');

@@ -2,6 +2,7 @@
 // bombs that crack eggs, and players who hatch into chicks when they go out.
 import { esc } from '../cards.js';
 import { fx, mark, active, flyBetween, popAt } from '../fx.js';
+import { applyHandHide } from '../handhide.js';
 
 const GD = () => globalThis.GD;
 const RK = (r) => ({ 11: 'J', 12: 'Q', 13: 'K', 14: 'A' }[r] || String(r));
@@ -15,7 +16,7 @@ const EGG = [ // fill, speckle, outline per team
   ['#c9f0f7', '#5fb7cc', '#7fc8d8'],
 ];
 
-let ui = { sel: new Set(), groups: {}, bySuit: false, prePass: false, queue: [], rects: {}, prev: null, autoSent: null };
+let ui = { sel: new Set(), groups: {}, bySuit: false, prePass: false, queue: [], rects: {}, prev: null, autoSent: null, cdKey: null, cdStart: 0 };
 
 // ---------- art (all original) ----------
 function eggSVG(team, face = 'happy', cls = '') {
@@ -70,13 +71,16 @@ function detect(pub, priv, me) {
       if (ev.c && ev.c.p) { ui.queue.push({ t: 'bomb', kb: ev.c.t === 'kb' }); mark('shake'); }
     }
     if (ev.t === 'pass') ui.queue.push({ t: 'pass', seat: ev.seat });
+    if (ev.t === 'timeout') ui.queue.push({ t: 'say', seat: ev.seat, text: '⏰ time’s up!' });
+    if (ev.t === 'undo') ui.queue.push({ t: 'say', seat: ev.seat, text: '↩ take-back!' });
+    if (ev.t === 'askUndo') ui.queue.push({ t: 'say', seat: ev.seat, text: '↩ asks to take back' });
     if (ev.t === 'deal') mark('deal');
   }
   if (P) {
     // players hatch when they go out; no pop-ups for the leftover places filled in at the end of the hand
     (pub.out || []).forEach((s, i) => { if (!(P.out || []).includes(s)) { mark('hatch' + s); if (pub.phase === 'play') ui.queue.push({ t: 'hatch', seat: s, place: i }); } });
-    if (pub.phase === 'done' && P.phase !== 'done') mark('results');
-    if (pub.phase === 'over' && P.phase !== 'over') mark('results');
+    // hand just ended: keep the final play on the table for a moment before the results appear
+    if ((pub.phase === 'done' && P.phase !== 'done') || (pub.phase === 'over' && P.phase !== 'over')) { mark('handOver'); ui.resultsShownFor = null; }
     if (pub.levels[0] !== P.levels[0]) { ui.lvFrom0 = P.levels[0]; mark('lv0'); }
     if (pub.levels[1] !== P.levels[1]) { ui.lvFrom1 = P.levels[1]; mark('lv1'); }
     if (pub.phase === 'play' && pub.turn === me && (P.turn !== me || P.phase !== 'play')) mark('myturn');
@@ -110,6 +114,8 @@ function runQueue(root, me) {
       }), 450);
     } else if (e.t === 'pass') {
       later(() => popAt(seatEl(e.seat), '<span class="pass-bubble">pass~</span>', { duration: 1100, offsetY: -30 }));
+    } else if (e.t === 'say') {
+      later(() => popAt(seatEl(e.seat), `<span class="pass-bubble">${e.text}</span>`, { duration: 1500, offsetY: -30 }));
     } else if (e.t === 'hatch') {
       later(() => popAt(seatEl(e.seat), `<span class="hatch-pop">🐣 ${PLACE[e.place]}!</span>`, { duration: 1800, offsetY: -36 }), 500);
     }
@@ -130,12 +136,30 @@ function levelTrack(pub, t) {
   </div>`;
 }
 
+// Only touch a part of the screen when its HTML actually changed (keeps big hands smooth on phones).
+function setPart(el, html) { if (el && el._html !== html) { el.innerHTML = html; el._html = html; } }
+
+// countdown shown on the current player's seat (and in your status line); updated without redrawing
+let cdTimer = null;
+function tickCountdown(root) {
+  const pub = ui.pub;
+  const els = root.querySelectorAll('[data-cd]');
+  const d = pub && typeof pub.timer === 'number' && pub.timer > 0 && pub.phase === 'play' && !pub.undoReq && !(pub.hand === 1 && !pub.log?.length && !pub.last);
+  if (!d) { els.forEach((e) => { e.textContent = ''; }); return; }
+  const key = `${pub.hand}:${pub.turn}:${pub.lastEvent?.k}`;
+  if (key !== ui.cdKey) { ui.cdKey = key; ui.cdStart = Date.now(); }
+  const left = Math.max(0, Math.ceil(pub.timer - (Date.now() - ui.cdStart) / 1000));
+  els.forEach((e) => { e.textContent = `⏱ ${left}s`; e.classList.toggle('low', left <= 5); });
+}
+
 export function render(root, ctx) {
   const { pub, priv, mySeat, send, isHost, seats } = ctx;
   const me = mySeat ?? 0;
   const n = pub.n;
   const L = pub.L;
   ui.L = L;
+  ui.pub = pub;
+  ui.ctx = ctx;
   const names = pub.names;
   const hand = priv?.hand || [];
   if (root.querySelector('.gd-hand')) {
@@ -146,7 +170,12 @@ export function render(root, ctx) {
   for (const id of [...ui.sel]) if (!hand.includes(id)) ui.sel.delete(id);
   const team = (s) => s % 2;
   const playing = pub.phase === 'play';
-  const myTurn = playing && pub.turn === me;
+  const paused = !!pub.undoReq;
+  const myTurn = playing && pub.turn === me && !paused;
+  const hostSeat = pub.hostSeat ?? 0;
+  const ended = pub.phase === 'done' || pub.phase === 'over';
+  const holding = ended && active('handOver', 2600);
+  if (holding) { clearTimeout(ui.holdT); ui.holdT = setTimeout(() => render(root, ui.ctx), 2650); }
 
   // pre-pass: pass automatically when my turn comes and there's something to beat
   if (ui.prePass && myTurn && pub.last && ui.autoSent !== pub.lastEvent?.k) {
@@ -154,6 +183,22 @@ export function render(root, ctx) {
     ui.prePass = false;
     setTimeout(() => send({ type: 'pass' }), 350);
   }
+
+  // ---------- build the shell once ----------
+  if (!root.querySelector('.gd-shell')) {
+    root.innerHTML = `<div class="gd gd-shell">
+      <div class="gd-top"></div><div class="levels"></div>
+      <div class="gd-table"><div class="nest"><div class="nest-inner"></div></div><div class="gd-seats"></div></div>
+      <div class="gd-pause"></div><div class="gd-status"></div><div class="gd-preview"></div><div class="gd-controls-wrap"></div>
+      <div class="gd-hand"></div><div class="gd-hist-wrap"></div><div class="gd-modal-host"></div></div>`;
+    clearInterval(cdTimer);
+    cdTimer = setInterval(() => { if (document.body.contains(root)) tickCountdown(root); else clearInterval(cdTimer); }, 250);
+  }
+  const $ = (sel) => root.querySelector(sel);
+
+  // ---------- top + levels ----------
+  setPart($('.gd-top'), `<span>Hand ${pub.hand} · playing <b>${RK(L)}s</b> · wild <b class="wildtxt">♥${RK(L)}</b></span><span class="muted">${n} players · ${n / 2} decks${pub.timer ? ` · ⏱ ${pub.timer}s` : ''}</span>`);
+  setPart($('.levels'), levelTrack(pub, 0) + levelTrack(pub, 1));
 
   // ---------- seats ----------
   const seatHTML = [...Array(n).keys()].map((s) => {
@@ -171,61 +216,81 @@ export function render(root, ctx) {
     const countTxt = out >= 0 ? `${MEDAL[out] || ''}${PLACE[out]}` : `${cnt > 10 && s !== me ? '10+' : cnt}`;
     return `<div class="gseat team${team(s)} ${isTurn ? 'turn' : ''} ${s === me ? 'me' : ''} ${out >= 0 ? 'out' : ''}" data-seat="${s}" style="left:${x}%;top:${y}%;${h.s}">
       <div class="gs-egg">${avatar}${out < 0 ? `<span class="gs-count">${countTxt}</span>` : `<span class="gs-place">${countTxt}</span>`}</div>
-      <div class="gs-name">${esc(names[s])}${s === me ? ' <small>(you)</small>' : ''}${seats?.[s]?.bot ? ' 🤖' : ''}</div>
-      ${passed ? `<div class="gs-note">${auto ? 'auto-pass' : 'pass'}</div>` : ''}${pay ? '<div class="gs-note">picking tribute…</div>' : ''}${back ? '<div class="gs-note">giving back…</div>' : ''}
+      <div class="gs-name">${esc(names[s])}${s === me ? ' <small>(you)</small>' : ''}${seats?.[s]?.bot ? ' 🤖' : ''}${s === hostSeat ? ' <span class="gs-host" title="host">👑</span>' : ''}</div>
+      ${isTurn ? '<div class="gs-cd" data-cd></div>' : ''}
+      ${passed ? `<div class="gs-note">${pub.timedOut === s ? 'out of time' : auto ? 'auto-pass' : 'pass'}</div>` : ''}${pay ? '<div class="gs-note">picking tribute…</div>' : ''}${back ? '<div class="gs-note">giving back…</div>' : ''}
     </div>`;
   }).join('');
+  setPart($('.gd-seats'), seatHTML);
+  $('.gd-table').className = `gd-table n${n}`;
 
-  // ---------- nest (middle of the table) ----------
+  // ---------- nest ----------
   let nestIn = '';
   const shake = fx('shake', 'a-shake', 600, 450);
+  const lastPlay = pub.log && pub.log.length ? pub.log[pub.log.length - 1] : null;
   if (pub.phase === 'return') nestIn = '<div class="nest-who">🎁 Tribute time</div><div class="nest-sub">best card to the winners,<br>one card back</div>';
   else if (playing && pub.last) {
     const ids = pub.last.ids;
     nestIn = `<div class="nest-cards" style="--k:${ids.length}">${ids.map((id) => card(id, L, { cls: 'md' })).join('')}</div>
       <div class="nest-who"><b>${pub.last.seat === me ? 'You' : esc(names[pub.last.seat])}</b> · ${comboText(pub.last.c)}</div>`;
   } else if (playing) nestIn = `<div class="nest-who">${pub.turn === me ? '<b>You</b> lead' : `<b>${esc(names[pub.turn])}</b> leads`}</div><div class="nest-sub">play anything!</div>`;
-  else if (pub.phase === 'done' || pub.phase === 'over') nestIn = '<div class="nest-who">Hand over!</div>';
+  else if (ended && lastPlay) {
+    // the final play of the hand stays visible
+    nestIn = `<div class="nest-cards" style="--k:${lastPlay.ids.length}">${lastPlay.ids.map((id) => card(id, L, { cls: 'md' })).join('')}</div>
+      <div class="nest-who"><b>${lastPlay.seat === me ? 'You' : esc(names[lastPlay.seat])}</b> · ${comboText(lastPlay.c)}</div><div class="nest-sub">last play · hand over!</div>`;
+  } else if (ended) nestIn = '<div class="nest-who">Hand over!</div>';
+  setPart($('.nest-inner'), nestIn);
+  const nest = $('.nest');
+  nest.className = `nest ${shake.c}`;
+  nest.style.cssText = shake.s;
 
-  // ---------- status + controls ----------
-  const sel = [...ui.sel];
-  const table = pub.last ? pub.last.c : null;
-  let preview = '';
-  if (sel.length && playing) {
-    const all = GD().analyze(sel, L, n);
-    const ok = GD().choose(sel, L, myTurn ? table : null, n);
-    if (!all.length) preview = '<span class="pv bad">Not a valid combination</span>';
-    else if (myTurn && !ok) preview = `<span class="pv bad">${comboText(all[0])} doesn’t beat the table</span>`;
-    else preview = `<span class="pv ok">✓ ${comboText((ok || all[0]))}</span>`;
+  // ---------- take-back pause ----------
+  let pause = '';
+  if (paused) {
+    const who = pub.undoReq.seat;
+    if (me === hostSeat) pause = `<div class="gd-pausebox">↩ <b>${esc(names[who])}</b> wants to take back their last move.<div class="row center-row"><button class="btn primary" data-act="approveUndo">Allow</button><button class="btn" data-act="denyUndo">Deny</button></div></div>`;
+    else if (who === me) pause = '<div class="gd-pausebox">↩ Waiting for the host to allow your take-back…</div>';
+    else pause = `<div class="gd-pausebox">⏸ Paused: <b>${esc(names[who])}</b> asked to take back a move.</div>`;
   }
-  let controls = '';
+  setPart($('.gd-pause'), pause);
+
+  // ---------- status ----------
   let status = '';
   if (pub.phase === 'return') {
     if (priv?.payOpts) status = '🎁 <b>Pay tribute:</b> tap one of your highest cards (outlined) to give it away.';
     else if (priv?.returnable) status = '🎁 <b>Give a card back:</b> tap a card of 10 or lower (no jokers or wilds).';
     else status = 'Waiting for the tribute to finish…';
-  } else if (playing) {
-    if (myTurn) status = pub.last ? `<b class="gold">Your turn!</b> Beat the ${comboText(pub.last.c).toLowerCase()} or pass.` : '<b class="gold">Your lead!</b> Play any combination.';
+  } else if (playing && !paused) {
+    if (myTurn) status = (pub.last ? `<b class="gold">Your turn!</b> Beat the ${comboText(pub.last.c).toLowerCase()} or pass.` : '<b class="gold">Your lead!</b> Play any combination.') + ' <span class="gd-cdme" data-cd></span>';
     else if (pub.out.includes(me)) status = `You’re out (${PLACE[pub.out.indexOf(me)]})! Cheer on your team 🐣`;
     else status = `Waiting for <b>${esc(names[pub.turn])}</b>…`;
+  }
+  setPart($('.gd-status'), status);
+
+  // ---------- controls ----------
+  let controls = '';
+  if (playing) {
     const canPass = myTurn && !!pub.last;
+    const canUndo = pub.canUndo === me && !paused;
     controls = `<div class="gd-controls">
-      <button class="btn primary" data-act="play" ${myTurn && sel.length ? '' : 'disabled'}>Play</button>
+      <button class="btn primary" data-act="play" data-needsel="1" ${myTurn ? '' : 'disabled'}>Play</button>
       <button class="btn" data-act="pass" ${canPass ? '' : 'disabled'}>Pass</button>
-      ${!myTurn && !pub.out.includes(me) ? `<button class="btn ${ui.prePass ? 'on' : ''}" data-act="prepass" title="Pass automatically when your turn comes">${ui.prePass ? '✓ Pre-pass on' : 'Pre-pass'}</button>` : ''}
-      <button class="btn ghost" data-act="clear" ${sel.length ? '' : 'disabled'}>Clear</button>
-      <button class="btn ghost" data-act="group" ${sel.length > 1 ? '' : 'disabled'}>Group</button>
+      ${canUndo ? '<button class="btn undo" data-act="askUndo">↩ Take back</button>' : ''}
+      ${!myTurn && !pub.out.includes(me) && !paused ? `<button class="btn ${ui.prePass ? 'on' : ''}" data-act="prepass" title="Pass automatically when your turn comes">${ui.prePass ? '✓ Pre-pass on' : 'Pre-pass'}</button>` : ''}
+      <button class="btn ghost" data-act="clear">Clear</button>
+      <button class="btn ghost" data-act="group">Group</button>
       <button class="btn ghost" data-act="ungroup">Ungroup</button>
       <button class="btn ghost" data-act="sort">${ui.bySuit ? 'Sort: suit' : 'Sort: rank'}</button>
     </div>`;
   }
+  setPart($('.gd-controls-wrap'), controls);
 
-  // ---------- my hand ----------
+  // ---------- my hand (selection is applied as classes afterwards, so tapping never rebuilds it) ----------
   const sortIds = (ids) => {
-    const s = GD().sortHand(ids, L);
-    if (!ui.bySuit) return s;
+    const s2 = GD().sortHand(ids, L);
+    if (!ui.bySuit) return s2;
     const O = 'JHSDC';
-    return s.sort((a, b) => {
+    return s2.sort((a, b) => {
       const A = GD().P(a), B = GD().P(b);
       const ka = A.s === 'J' || GD().isWild(A, L) ? -1 : O.indexOf(A.s), kb = B.s === 'J' || GD().isWild(B, L) ? -1 : O.indexOf(B.s);
       return ka - kb || (ka === -1 ? 0 : B.r - A.r);
@@ -234,28 +299,36 @@ export function render(root, ctx) {
   const gkey = `h${pub.hand}`;
   const groups = (ui.groups[gkey] || []).map((g) => g.filter((id) => hand.includes(id))).filter((g) => g.length);
   ui.groups[gkey] = groups;
+  ui.curGroups = groups;
   const grouped = new Set(groups.flat());
   const loose = sortIds(hand.filter((id) => !grouped.has(id)));
   const payOpts = priv?.payOpts || null;
   const retOK = priv?.returnable ? new Set(priv.returnable) : null;
   const optMatch = (id) => payOpts && payOpts.some((o) => { const a = GD().P(o), b = GD().P(id); return a.s === b.s && a.r === b.r; });
+  ui.optMatch = optMatch; ui.retOK = retOK;
   const dealing = fx('deal', 'x', 1600).c;
   let idx = 0;
   const cardIn = (id) => {
     const i = idx++;
     const d = dealing ? fx('deal', 'a-deal', 450, Math.min(i * 35, 900)) : { c: '', s: '' };
-    let cls = ui.sel.has(id) ? 'sel' : '';
+    let cls = '';
     if (pub.phase === 'return') cls = optMatch(id) || (retOK && retOK.has(id)) ? 'opt' : 'dim';
     return `<div class="gh-slot ${d.c}" style="${d.s}">${card(id, L, { cls })}</div>`;
   };
-  const handHTML = groups.map((g) => `<div class="grp">${sortIds(g).map(cardIn).join('')}</div>`).join('') + loose.map(cardIn).join('');
+  setPart($('.gd-hand'), groups.map((g) => `<div class="grp">${sortIds(g).map(cardIn).join('')}</div>`).join('') + loose.map(cardIn).join(''));
+  $('.gd-hand').classList.toggle('my-turn', myTurn);
+  applySelection(root);
 
   // ---------- history ----------
   const hist = (pub.log || []).slice().reverse().map((e) => `<li><b>${e.seat === me ? 'You' : esc(names[e.seat])}</b>: ${comboText(e.c)} <span class="hist-cards">${e.ids.map((id) => shortCard(id, L)).join(' ')}</span></li>`).join('');
+  const histEl = $('.gd-hist-wrap');
+  const wasOpen = histEl.querySelector('details')?.open;
+  setPart(histEl, hist ? `<details class="gd-hist" ${wasOpen ? 'open' : ''}><summary>Recent plays</summary><ul>${hist}</ul></details>` : '');
 
-  // ---------- modals ----------
+  // ---------- results (after the final play has had a moment on the table) ----------
   let modal = '';
-  if ((pub.phase === 'done' || pub.phase === 'over') && pub.result) {
+  if (ended && !holding && pub.result) {
+    if (ui.resultsShownFor !== pub.hand + pub.phase) { ui.resultsShownFor = pub.hand + pub.phase; mark('results'); }
     const r = pub.result;
     const m = fx('results', 'a-pop', 500);
     const rows = r.out.map((s, i) => { const a = fx('results', 'a-slide', 450, 250 + i * 110); return `<li class="${a.c} team${team(s)}" style="${a.s}"><span class="rp">${MEDAL[i] || PLACE[i]}</span><span class="r-egg">${chickSVG(team(s))}</span><b>${esc(names[s])}</b><span class="muted">${TEAM[team(s)]}</span></li>`; }).join('');
@@ -267,53 +340,66 @@ export function render(root, ctx) {
       <p class="center">${over ? 'They won a hand at level A. Egg-cellent!' : `Level ${RK(r.before)} → <b>${RK(r.after)}</b> (+${r.up})${r.T === 0 ? ' 🟡' : ' 🔵'}`}</p>
       <ol class="finish">${rows}</ol>
       ${over ? (isHost ? '<button class="btn primary" data-act="restart">Play again</button>' : '<p class="muted center">Waiting for the host to start a new game.</p>') : '<button class="btn primary" data-act="next">Deal next hand</button>'}
+      <button class="btn ghost" data-peek="1">👀 See the table</button>
     </div></div>`;
   }
-
-  if (!root.querySelector('.gd-body')) root.innerHTML = '<div class="gd"><div class="gd-body"></div><div class="gd-modal-host"></div></div>';
-  root.querySelector('.gd-body').innerHTML = `
-    <div class="gd-top"><span>Hand ${pub.hand} · playing <b>${RK(L)}s</b> · wild <b class="wildtxt">♥${RK(L)}</b></span><span class="muted">${n} players · ${n / 2} decks</span></div>
-    <div class="levels">${levelTrack(pub, 0)}${levelTrack(pub, 1)}</div>
-    <div class="gd-table n${n}">
-      <div class="nest ${shake.c}" style="${shake.s}"><div class="nest-inner">${nestIn}</div></div>
-      ${seatHTML}
-    </div>
-    <div class="gd-status">${status}</div>
-    ${preview ? `<div class="gd-preview">${preview}</div>` : ''}
-    ${controls}
-    <div class="gd-hand ${myTurn ? 'my-turn' : ''}">${handHTML}</div>
-    ${hist ? `<details class="gd-hist"><summary>Recent plays</summary><ul>${hist}</ul></details>` : ''}`;
-  const host = root.querySelector('.gd-modal-host');
-  if (host._html !== modal) { host.innerHTML = modal; host._html = modal; }
+  setPart($('.gd-modal-host'), modal);
   runQueue(root, me);
+  applyHandHide(root, 'guandan', '.gd-hand', '.gcard');
+  tickCountdown(root);
 
   root.onclick = (e) => {
     const cardEl = e.target.closest('.gd-hand [data-id]');
+    const P = ui.pub;
     if (cardEl) {
       const id = cardEl.dataset.id;
-      if (pub.phase === 'return') {
-        if (payOpts && optMatch(id)) send({ type: 'pay', id });
-        else if (retOK && retOK.has(id)) send({ type: 'giveBack', id });
+      if (P.phase === 'return') {
+        if (ui.optMatch && ui.optMatch(id)) send({ type: 'pay', id });
+        else if (ui.retOK && ui.retOK.has(id)) send({ type: 'giveBack', id });
         return;
       }
-      const g = groups.find((x) => x.includes(id));
+      const g = (ui.curGroups || []).find((x) => x.includes(id));
       const ids = g || [id];
       const on = !ui.sel.has(id);
       ids.forEach((x) => (on ? ui.sel.add(x) : ui.sel.delete(x)));
-      render(root, ctx);
+      applySelection(root);
       return;
     }
     const t = e.target.closest('[data-act]');
     if (!t || t.disabled) return;
     const a = t.dataset.act;
-    if (a === 'play') { const ids = [...ui.sel]; ui.sel = new Set(); send({ type: 'play', ids }); }
+    if (a === 'play') { const ids = [...ui.sel]; if (!ids.length) return; ui.sel = new Set(); send({ type: 'play', ids }); }
     else if (a === 'pass') { ui.sel = new Set(); send({ type: 'pass' }); }
-    else if (a === 'prepass') { ui.prePass = !ui.prePass; render(root, ctx); }
-    else if (a === 'clear') { ui.sel = new Set(); render(root, ctx); }
-    else if (a === 'group') { const ids = [...ui.sel]; ui.groups[gkey] = [...groups.map((g) => g.filter((x) => !ui.sel.has(x))).filter((g) => g.length), ids]; ui.sel = new Set(); render(root, ctx); }
-    else if (a === 'ungroup') { ui.groups[gkey] = ui.sel.size ? groups.filter((g) => !g.some((x) => ui.sel.has(x))) : []; ui.sel = new Set(); render(root, ctx); }
-    else if (a === 'sort') { ui.bySuit = !ui.bySuit; render(root, ctx); }
+    else if (a === 'askUndo' || a === 'approveUndo' || a === 'denyUndo') send({ type: a });
+    else if (a === 'prepass') { ui.prePass = !ui.prePass; render(root, ui.ctx); }
+    else if (a === 'clear') { ui.sel = new Set(); applySelection(root); }
+    else if (a === 'group') { if (ui.sel.size < 2) return; const ids = [...ui.sel]; const gk = `h${P.hand}`; ui.groups[gk] = [...(ui.groups[gk] || []).map((g) => g.filter((x) => !ui.sel.has(x))).filter((g) => g.length), ids]; ui.sel = new Set(); render(root, ui.ctx); }
+    else if (a === 'ungroup') { const gk = `h${P.hand}`; ui.groups[gk] = ui.sel.size ? (ui.groups[gk] || []).filter((g) => !g.some((x) => ui.sel.has(x))) : []; ui.sel = new Set(); render(root, ui.ctx); }
+    else if (a === 'sort') { ui.bySuit = !ui.bySuit; render(root, ui.ctx); }
     else if (a === 'next') send({ type: 'next' });
     else if (a === 'restart') send({ type: 'restart' });
   };
+}
+
+// Selected cards lift up; the preview line and the Play button follow the selection. No full redraw.
+function applySelection(root) {
+  const pub = ui.pub;
+  if (!pub) return;
+  root.querySelectorAll('.gd-hand [data-id]').forEach((el) => el.classList.toggle('sel', ui.sel.has(el.dataset.id)));
+  const sel = [...ui.sel];
+  const playing = pub.phase === 'play';
+  const myTurn = playing && pub.turn === (ui.ctx?.mySeat ?? 0) && !pub.undoReq;
+  let preview = '';
+  if (sel.length && playing) {
+    const all = GD().analyze(sel, pub.L, pub.n);
+    const ok = GD().choose(sel, pub.L, myTurn && pub.last ? pub.last.c : null, pub.n);
+    if (!all.length) preview = '<span class="pv bad">Not a valid combination</span>';
+    else if (myTurn && !ok) preview = `<span class="pv bad">${comboText(all[0])} doesn’t beat the table</span>`;
+    else preview = `<span class="pv ok">✓ ${comboText(ok || all[0])}</span>`;
+  }
+  setPart(root.querySelector('.gd-preview'), preview);
+  const playBtn = root.querySelector('[data-act=play]');
+  if (playBtn) playBtn.disabled = !(myTurn && sel.length);
+  root.querySelectorAll('[data-act=clear]').forEach((b) => { b.disabled = !sel.length; });
+  root.querySelectorAll('[data-act=group]').forEach((b) => { b.disabled = sel.length < 2; });
 }

@@ -12,6 +12,17 @@ const TEAM_NAMES = ['Team Yolk', 'Team Robin'];
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 const fail = (err) => { if (err) throw new Error(err); };
+// snapshot without the previous snapshot or a pending request
+const strip = (f) => { const c = clone({ ...f, prev: null }); delete c.prev; delete c.undoReq; return c; };
+// put the table back the way it was before the last move, keeping who hosts and how far the action log got
+function restore(f, seat) {
+  const prev = f.prev;
+  const keep = { hostSeat: f.hostSeat, _lastAction: f._lastAction, k: f.lastEvent?.k || 0 };
+  for (const key of Object.keys(f)) delete f[key];
+  Object.assign(f, prev, { hostSeat: keep.hostSeat, _lastAction: keep._lastAction });
+  f.lastEvent = { t: 'undo', seat, k: keep.k + 1 };
+  f.turnAt = Date.now();
+}
 const payOf = (f, seat) => (f.tribute || []).find((t) => typeof t === 'object' && t.from === seat && !t.gave);
 const backOf = (f, seat) => (f.tribute || []).find((t) => typeof t === 'object' && t.to === seat && t.gave && !t.back);
 
@@ -28,9 +39,10 @@ const game = {
     { key: 'lv0', label: 'Team Yolk starts on', options: RANKS.map((r) => [r, RK(r)]) },
     { key: 'lv1', label: 'Team Robin starts on', options: RANKS.map((r) => [r, RK(r)]) },
     { key: 'decl', label: 'First hand is played at', options: [[0, 'Team Yolk’s level'], [1, 'Team Robin’s level']] },
+    { key: 'timer', label: 'Turn timer', options: [[20, '20 seconds'], [0, 'Off'], [10, '10 seconds'], [15, '15 seconds'], [30, '30 seconds'], [45, '45 seconds'], [60, '60 seconds']] },
     { key: 'botLevel', label: 'Bots', options: [['medium', 'Medium'], ['hard', 'Hard (plays for its team)']] },
   ],
-  defaultCfg: () => ({ lv0: 2, lv1: 2, decl: 0, botLevel: 'medium' }),
+  defaultCfg: () => ({ lv0: 2, lv1: 2, decl: 0, botLevel: 'medium', timer: 20 }),
   rulesHTML: `
     <p><b>Teams:</b> 4, 6 or 8 players in two teams, sitting alternately (Team Yolk 🟡 and Team Robin 🔵). One deck per two players, jokers included, and everyone gets 27 cards.</p>
     <p><b>Goal:</b> get rid of all your cards. When a hand ends, the team whose players finished earlier (the lower total of finishing places) wins and moves its level up by 1–3. Your team wins the game by winning a hand played at <b>its own level A</b>.</p>
@@ -38,38 +50,94 @@ const game = {
     <p><b>What you can play:</b> single, pair, triple, full house (3+2), straight (5 in a row), tube (3 pairs in a row), plate (2 triples in a row). Follow the same shape with a higher one, or pass. A–2–3–4–5 counts as a straight.</p>
     <p><b>Bombs</b> beat everything else: 4+ of a kind (more cards beat fewer), a straight flush beats a 5-card bomb, and the <b>joker bomb</b> (every joker in play) beats all.</p>
     <p><b>Tribute:</b> after the first hand, the losing team's last finishers give their highest card to the winners, who give back a card of 10 or lower. There's no tribute if the payers hold all the big jokers.</p>
+    <p><b>Take-backs:</b> right after your own move you can ask to take it back. The host can undo their own move straight away; anyone else's request waits for the host to approve or deny it.</p>
+    <p><b>Turn timer</b> (if on): when your time runs out you pass automatically, or if you were leading, the lead moves to the next player. There's no timer on the very first turn of the game.</p>
+    <p>Swipe sideways across your cards to flip them face down (swipe again to show them).</p>
     <p class="muted sm">Rules engine from the Guandan Table site.</p>`,
 
   init(cfg, n, names) {
     cfg = { ...game.defaultCfg(), ...cfg };
     const uids = Array.from({ length: n }, (_, i) => 'seat' + i);
-    const f = GD.newGame(names, uids, [cfg.lv0, cfg.lv1], cfg.decl, 0);
+    const f = GD.newGame(names, uids, [cfg.lv0, cfg.lv1], cfg.decl, cfg.timer);
     f.botLevel = cfg.botLevel;
-    f.events = []; // simple counter for the UI
+    f.turnAt = Date.now();
     return f;
   },
 
   act(f, seat, a) {
-    if (a.type === 'play') {
-      const ids = Array.isArray(a.ids) ? a.ids.map(String) : [];
-      const before = f.last;
-      fail(GD.play(f, seat, ids));
-      f.lastEvent = { t: 'play', seat, ids, c: f.log[f.log.length - 1]?.c, beat: !!before, k: (f.lastEvent?.k || 0) + 1 };
+    const bump = (ev) => { f.lastEvent = { ...ev, k: (f.lastEvent?.k || 0) + 1 }; f.turnAt = Date.now(); };
+    if (a.type === 'play' || a.type === 'pass') {
+      if (f.undoReq) throw new Error('Paused while the host decides on a take-back.');
+      const before = strip(f);
+      if (a.type === 'play') {
+        const ids = Array.isArray(a.ids) ? a.ids.map(String) : [];
+        fail(GD.play(f, seat, ids));
+        bump({ t: 'play', seat, ids, c: f.log[f.log.length - 1]?.c });
+      } else {
+        fail(GD.pass(f, seat));
+        bump({ t: 'pass', seat });
+      }
+      // remember the table before this move, so the player can ask to take it back
+      f.prev = before; f.prevSeat = seat; f.timedOut = null;
       return;
     }
-    if (a.type === 'pass') { fail(GD.pass(f, seat)); f.lastEvent = { t: 'pass', seat, k: (f.lastEvent?.k || 0) + 1 }; return; }
-    if (a.type === 'pay') { fail(GD.pay(f, seat, String(a.id))); f.lastEvent = { t: 'pay', seat, k: (f.lastEvent?.k || 0) + 1 }; return; }
-    if (a.type === 'giveBack') { fail(GD.giveBack(f, seat, String(a.id))); f.lastEvent = { t: 'back', seat, k: (f.lastEvent?.k || 0) + 1 }; return; }
+    if (a.type === 'timeout') {
+      // sent by the host's clock when a human player runs out of time
+      const d = game.deadline(f);
+      if (!d || d.seat !== seat || Date.now() < d.at - 1500) throw new Error('stale');
+      const before = strip(f);
+      fail(GD.timeout(f, seat));
+      f.prev = before; f.prevSeat = seat; f.timedOut = seat;
+      bump({ t: 'timeout', seat });
+      return;
+    }
+    if (a.type === 'pay' || a.type === 'giveBack') {
+      fail(a.type === 'pay' ? GD.pay(f, seat, String(a.id)) : GD.giveBack(f, seat, String(a.id)));
+      delete f.prev; delete f.undoReq;
+      bump({ t: a.type === 'pay' ? 'pay' : 'back', seat });
+      return;
+    }
+    if (a.type === 'askUndo') {
+      if (!f.prev || f.undoReq || f.prevSeat !== seat) throw new Error('Nothing to take back.');
+      if (seat === f.hostSeat) { restore(f, seat); return; }
+      f.undoReq = { seat };
+      bump({ t: 'askUndo', seat });
+      return;
+    }
+    if (a.type === 'approveUndo') {
+      if (seat !== f.hostSeat) throw new Error('Only the host can approve.');
+      if (!f.undoReq || !f.prev) throw new Error('Nothing to approve.');
+      restore(f, f.undoReq.seat);
+      return;
+    }
+    if (a.type === 'denyUndo') {
+      if (seat !== f.hostSeat) throw new Error('Only the host can deny.');
+      const who = f.undoReq?.seat;
+      delete f.undoReq;
+      bump({ t: 'denyUndo', seat: who });
+      return;
+    }
     if (a.type === 'next') {
       if (f.phase !== 'done') throw new Error('Not ready for the next hand.');
+      if (f.undoReq) throw new Error('Paused while the host decides on a take-back.');
       GD.nextHand(f);
-      f.lastEvent = { t: 'deal', k: (f.lastEvent?.k || 0) + 1 };
+      delete f.prev;
+      bump({ t: 'deal' });
       return;
     }
     throw new Error('Unknown action');
   },
 
+  // Turn timer (same rule as the Guandan Table site): no timer on the very first turn of the game.
+  deadline(f) {
+    const secs = typeof f.timer === 'number' ? f.timer : 0;
+    if (!secs || f.phase !== 'play' || f.undoReq) return null;
+    if (f.hand === 1 && !f.log?.length && !f.last) return null;
+    return { seat: f.turn, at: (f.turnAt || Date.now()) + secs * 1000 };
+  },
+
   pending(f) {
+    if (f.undoReq) return []; // everyone waits for the host's decision
     if (f.phase === 'play') return [f.turn];
     if (f.phase === 'return') {
       const out = [];
@@ -98,9 +166,11 @@ const game = {
   },
 
   publicView(f) {
-    const p = clone(f);
+    const p = clone({ ...f, prev: null });
     p.counts = Array.from({ length: f.n }, (_, i) => f.hands[i].length);
     delete p.hands;
+    delete p.prev;
+    p.canUndo = f.prev ? f.prevSeat : null; // which seat may ask to take back the last move
     p.tribute = (f.tribute || []).map((t) => {
       if (typeof t !== 'object') return t;
       const { opts, ...rest } = t;

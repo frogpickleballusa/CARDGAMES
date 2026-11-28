@@ -932,3 +932,36 @@ body[data-game="guandan"] .top .btn { color: #4a3426; }
 .gh-slot { margin-left: -25px; }
 @media (min-width: 640px) { .gh-slot { margin-left: -20px; } .gcard { --w: 52px; } .gcard.sm { --w: 32px; } .gcard.md { --w: 46px; } }
 .gd-controls .btn.ghost { padding: 6px 8px; font-size: .82rem; }
+
+/* ===================== swipe to hide your cards (all games) ===================== */
+.hideable { position: relative; touch-action: pan-y; perspective: 900px; margin-bottom: 18px; }
+.hideable .card, .hideable .gcard { transition: transform .32s ease calc(var(--i, 0) * 14ms); }
+.hideable .card::after, .hideable .gcard::after { content: ""; position: absolute; inset: -1px; border-radius: 7px; opacity: 0; pointer-events: none;
+  transition: opacity 0s linear calc(var(--i, 0) * 14ms + 160ms);
+  background: repeating-linear-gradient(45deg, #7d1620 0 6px, #5a0e16 6px 12px); box-shadow: inset 0 0 0 3px #fffaf0, inset 0 0 0 4px rgba(240,193,75,.55); }
+.hand-down .card, .hand-down .gcard { transform: rotateY(180deg) !important; }
+.hand-down .card::after, .hand-down .gcard::after { opacity: 1; }
+.hideable::after { content: "↔ swipe sideways across your cards to hide them"; position: absolute; left: 0; right: 0; bottom: -17px; text-align: center; font-size: .66rem; opacity: .5; pointer-events: none; white-space: nowrap; }
+.hand-down::after { content: "🙈 cards hidden · swipe sideways to show"; opacity: .9; font-weight: 600; }
+.gd-hand.hideable .gcard::after { background: radial-gradient(circle at 30% 30%, #f4b942 0 2px, transparent 3px) 0 0 / 12px 12px, radial-gradient(circle at 70% 70%, #e9b949 0 1.5px, transparent 2.5px) 0 0 / 10px 10px, #fff3c4; box-shadow: inset 0 0 0 2px #e9b949; }
+.tk-hand.hideable .card::after { background: repeating-linear-gradient(45deg, #7a2f5a 0 5px, #5b2144 5px 10px); box-shadow: inset 0 0 0 3px #f2d27e; }
+.lit-hand.hideable .card::after { background: repeating-linear-gradient(45deg, #3b4f7a 0 5px, #2b3a5c 5px 10px); box-shadow: inset 0 0 0 3px #e8c77a; }
+@media (prefers-reduced-motion: reduce) { .hideable .card, .hideable .gcard, .hideable .card::after, .hideable .gcard::after { transition: none; } }
+
+/* "See the table" */
+#peekPill { display: none; position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40; box-shadow: 0 6px 16px rgba(0,0,0,.4); }
+body.peek #peekPill { display: block; }
+body.peek #game-root .modal { display: none; }
+
+/* guandan: redraw-friendly shell, take-backs, timer */
+.gd-seats { position: absolute; inset: 0; }
+.gd-preview { text-align: center; min-height: 0; }
+.gd-preview:not(:empty) { margin-bottom: 4px; }
+.gs-egg .egg-svg.wobble { filter: none; }
+.gs-cd { font-size: .72rem; font-weight: 700; color: #c07a00; font-variant-numeric: tabular-nums; }
+.gs-cd.low, .gd-cdme.low { color: #e2445c; animation: breathe .8s ease-in-out infinite; display: inline-block; }
+.gd-cdme { font-weight: 700; color: #c07a00; font-variant-numeric: tabular-nums; margin-left: 4px; }
+.gs-host { font-size: .7rem; }
+.gd-pausebox { margin: 6px 0; padding: 10px 12px; border-radius: 14px; background: #fff3d6; border: 2px solid #f4b942; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; animation: popIn .4s cubic-bezier(.2,1.4,.4,1) both; }
+.gd .btn.undo { background: #ffe5ec; border-color: #ff9fb0; box-shadow: 0 2px 0 #ff9fb0; }
+.gs-name { white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }

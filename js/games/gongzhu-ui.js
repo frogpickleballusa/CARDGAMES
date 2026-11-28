@@ -1,6 +1,7 @@
 // Gongzhu UI — cute animated table: flying cards, a pig for Q♠, a lamb for J♦.
 import { suitOf, rankOf, rankVal, cardHTML, cardLabel, esc } from '../cards.js';
 import { fx, mark, active, flyBetween, popAt } from '../fx.js';
+import { applyHandHide } from '../handhide.js';
 
 const N = 4;
 const SPECIAL = ['AH', 'QS', 'JD', 'TC'];
@@ -193,6 +194,7 @@ export function render(root, ctx) {
       <h3>${over ? `🏆 Game over: ${pub.winners.map((w) => esc(names[w])).join(' & ')} win${pub.winners.length > 1 ? '' : 's'}!` : `Hand ${pub.handNo} results`}</h3>
       <table class="results"><tr><th>Player</th><th>Took</th><th>Hand</th><th>Total</th></tr>${rows}</table>
       ${over ? (isHost ? '<button class="btn primary" data-act="restart">Play again</button>' : '<p class="muted">Waiting for the host to start a new game.</p>') : '<button class="btn primary" data-act="next">Deal next hand</button>'}
+      <button class="btn ghost" data-peek="1">👀 See the table</button>
     </div></div>`;
   }
   if (ui.showScores) {
@@ -221,6 +223,7 @@ export function render(root, ctx) {
   const host = root.querySelector('.gz-modal-host');
   if (host._html !== modal) { host.innerHTML = modal; host._html = modal; }
   runQueue(root);
+  applyHandHide(root, 'gongzhu', '.hand', '.card');
 
   root.onclick = (e) => {
     const t = e.target.closest('[data-play],[data-exp],[data-act]');
