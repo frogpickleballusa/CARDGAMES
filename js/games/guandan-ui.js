@@ -16,7 +16,7 @@ const EGG = [ // fill, speckle, outline per team
   ['#c9f0f7', '#5fb7cc', '#7fc8d8'],
 ];
 
-let ui = { sel: new Set(), groups: {}, bySuit: false, prePass: false, queue: [], rects: {}, prev: null, autoSent: null, cdKey: null, cdStart: 0 };
+let ui = { sel: new Set(), groups: {}, bySuit: false, prePass: false, prePlay: null, msg: '', queue: [], rects: {}, prev: null, autoSent: null, cdKey: null, cdStart: 0 };
 
 // ---------- art (all original) ----------
 function eggSVG(team, face = 'happy', cls = '') {
@@ -85,7 +85,7 @@ function detect(pub, priv, me) {
     if (pub.levels[1] !== P.levels[1]) { ui.lvFrom1 = P.levels[1]; mark('lv1'); }
     if (pub.phase === 'play' && pub.turn === me && (P.turn !== me || P.phase !== 'play')) mark('myturn');
   } else if (priv?.hand?.length >= 27) mark('deal');
-  if (ui.handNo !== pub.hand) { ui.handNo = pub.hand; ui.sel = new Set(); ui.prePass = false; }
+  if (ui.handNo !== pub.hand) { ui.handNo = pub.hand; ui.sel = new Set(); ui.prePass = false; ui.prePlay = null; ui.msg = ''; }
   ui.prev = { evK: ev?.k, out: (pub.out || []).slice(), phase: pub.phase, levels: pub.levels.slice(), turn: pub.turn };
 }
 
@@ -177,6 +177,17 @@ export function render(root, ctx) {
   const holding = ended && active('handOver', 2600);
   if (holding) { clearTimeout(ui.holdT); ui.holdT = setTimeout(() => render(root, ui.ctx), 2650); }
 
+  // pre-play: play the queued cards the moment my turn comes, if they still beat the table
+  if (ui.prePlay && myTurn && ui.autoSent !== pub.lastEvent?.k) {
+    ui.autoSent = pub.lastEvent?.k;
+    const ids = ui.prePlay;
+    ui.prePlay = null;
+    if (!ids.every((id) => hand.includes(id))) ui.msg = 'Pre-play cancelled: those cards are no longer in your hand.';
+    else if (!GD().choose(ids, L, pub.last ? pub.last.c : null, n)) {
+      ui.sel = new Set(ids);
+      ui.msg = pub.last ? 'Pre-play cancelled: those cards don’t beat the table. They’re still selected.' : 'Pre-play cancelled: that isn’t a legal play. The cards are still selected.';
+    } else { ui.msg = ''; setTimeout(() => send({ type: 'play', ids }), 350); }
+  }
   // pre-pass: pass automatically when my turn comes and there's something to beat
   if (ui.prePass && myTurn && pub.last && ui.autoSent !== pub.lastEvent?.k) {
     ui.autoSent = pub.lastEvent?.k;
@@ -273,7 +284,7 @@ export function render(root, ctx) {
     const canPass = myTurn && !!pub.last;
     const canUndo = pub.canUndo === me && !paused;
     controls = `<div class="gd-controls">
-      <button class="btn primary" data-act="play" data-needsel="1" ${myTurn ? '' : 'disabled'}>Play</button>
+      <button class="btn primary ${ui.prePlay && !myTurn ? 'on' : ''}" data-act="play">Play</button>
       <button class="btn" data-act="pass" ${canPass ? '' : 'disabled'}>Pass</button>
       ${canUndo ? '<button class="btn undo" data-act="askUndo">↩ Take back</button>' : ''}
       ${!myTurn && !pub.out.includes(me) && !paused ? `<button class="btn ${ui.prePass ? 'on' : ''}" data-act="prepass" title="Pass automatically when your turn comes">${ui.prePass ? '✓ Pre-pass on' : 'Pre-pass'}</button>` : ''}
@@ -368,10 +379,22 @@ export function render(root, ctx) {
     const t = e.target.closest('[data-act]');
     if (!t || t.disabled) return;
     const a = t.dataset.act;
-    if (a === 'play') { const ids = [...ui.sel]; if (!ids.length) return; ui.sel = new Set(); send({ type: 'play', ids }); }
+    if (a === 'play') {
+      const meNow = ui.ctx?.mySeat ?? 0;
+      const mine = P.phase === 'play' && P.turn === meNow && !P.undoReq;
+      if (mine) { const ids = [...ui.sel]; if (!ids.length) return; ui.sel = new Set(); ui.msg = ''; send({ type: 'play', ids }); return; }
+      // not my turn: set or cancel a pre-play
+      if (ui.prePlay) { ui.prePlay = null; ui.msg = 'Pre-play cancelled.'; render(root, ui.ctx); return; }
+      const ids = [...ui.sel];
+      if (!ids.length) return;
+      if (!GD().analyze(ids, P.L, P.n).length) { ui.msg = 'Those cards aren’t a legal combination.'; applySelection(root); return; }
+      ui.prePlay = ids; ui.prePass = false; ui.sel = new Set();
+      ui.msg = `Pre-play set: ${ids.length} card${ids.length > 1 ? 's' : ''} will play the moment your turn comes, if they beat the table. Tap again to cancel.`;
+      render(root, ui.ctx);
+    }
     else if (a === 'pass') { ui.sel = new Set(); send({ type: 'pass' }); }
     else if (a === 'askUndo' || a === 'approveUndo' || a === 'denyUndo') send({ type: a });
-    else if (a === 'prepass') { ui.prePass = !ui.prePass; render(root, ui.ctx); }
+    else if (a === 'prepass') { ui.prePass = !ui.prePass; if (ui.prePass) { ui.prePlay = null; ui.msg = 'Pre-pass set: you’ll pass automatically when your turn comes.'; } else ui.msg = ''; render(root, ui.ctx); }
     else if (a === 'clear') { ui.sel = new Set(); applySelection(root); }
     else if (a === 'group') { if (ui.sel.size < 2) return; const ids = [...ui.sel]; const gk = `h${P.hand}`; ui.groups[gk] = [...(ui.groups[gk] || []).map((g) => g.filter((x) => !ui.sel.has(x))).filter((g) => g.length), ids]; ui.sel = new Set(); render(root, ui.ctx); }
     else if (a === 'ungroup') { const gk = `h${P.hand}`; ui.groups[gk] = ui.sel.size ? (ui.groups[gk] || []).filter((g) => !g.some((x) => ui.sel.has(x))) : []; ui.sel = new Set(); render(root, ui.ctx); }
@@ -385,7 +408,8 @@ export function render(root, ctx) {
 function applySelection(root) {
   const pub = ui.pub;
   if (!pub) return;
-  root.querySelectorAll('.gd-hand [data-id]').forEach((el) => el.classList.toggle('sel', ui.sel.has(el.dataset.id)));
+  const queued = new Set(ui.prePlay || []);
+  root.querySelectorAll('.gd-hand [data-id]').forEach((el) => { el.classList.toggle('sel', ui.sel.has(el.dataset.id)); el.classList.toggle('pre', queued.has(el.dataset.id)); });
   const sel = [...ui.sel];
   const playing = pub.phase === 'play';
   const myTurn = playing && pub.turn === (ui.ctx?.mySeat ?? 0) && !pub.undoReq;
@@ -397,9 +421,17 @@ function applySelection(root) {
     else if (myTurn && !ok) preview = `<span class="pv bad">${comboText(all[0])} doesn’t beat the table</span>`;
     else preview = `<span class="pv ok">✓ ${comboText(ok || all[0])}</span>`;
   }
+  if (ui.msg) preview += `<div class="gd-msg">${ui.msg}</div>`;
   setPart(root.querySelector('.gd-preview'), preview);
   const playBtn = root.querySelector('[data-act=play]');
-  if (playBtn) playBtn.disabled = !(myTurn && sel.length);
+  if (playBtn) {
+    const me = ui.ctx?.mySeat ?? 0;
+    const canPre = playing && !myTurn && !pub.undoReq && !pub.out.includes(me);
+    playBtn.textContent = myTurn ? 'Play' : ui.prePlay ? '✓ Pre-play on' : 'Pre-play';
+    playBtn.classList.toggle('on', !myTurn && !!ui.prePlay);
+    playBtn.disabled = myTurn ? !sel.length : !(canPre && (ui.prePlay || sel.length));
+    playBtn.title = myTurn ? '' : 'Play these cards automatically when your turn comes';
+  }
   root.querySelectorAll('[data-act=clear]').forEach((b) => { b.disabled = !sel.length; });
   root.querySelectorAll('[data-act=group]').forEach((b) => { b.disabled = sel.length < 2; });
 }

@@ -965,3 +965,6 @@ body.peek #game-root .modal { display: none; }
 .gd-pausebox { margin: 6px 0; padding: 10px 12px; border-radius: 14px; background: #fff3d6; border: 2px solid #f4b942; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; animation: popIn .4s cubic-bezier(.2,1.4,.4,1) both; }
 .gd .btn.undo { background: #ffe5ec; border-color: #ff9fb0; box-shadow: 0 2px 0 #ff9fb0; }
 .gs-name { white-space: normal; line-height: 1.15; overflow-wrap: anywhere; }
+.gd-hand .gcard.pre { box-shadow: 0 0 0 3px #7fc8d8, 0 4px 8px rgba(122,82,40,.3); transform: translateY(-8px); }
+.gd-msg { font-size: .8rem; color: #8a6a4a; margin-top: 4px; }
+.gd .btn.primary.on { background: #ffe08a; }
