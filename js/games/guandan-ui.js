@@ -268,8 +268,8 @@ export function render(root, ctx) {
   // ---------- status ----------
   let status = '';
   if (pub.phase === 'return') {
-    if (priv?.payOpts) status = '🎁 <b>Pay tribute:</b> tap one of your highest cards (outlined) to give it away.';
-    else if (priv?.returnable) status = '🎁 <b>Give a card back:</b> tap a card of 10 or lower (no jokers or wilds).';
+    if (priv?.payOpts) status = '🎁 <b>Pay tribute:</b> pick one of your highest cards (outlined), then tap Confirm.';
+    else if (priv?.returnable) status = '🎁 <b>Give a card back:</b> pick a card of 10 or lower (no jokers or wilds), then tap Confirm.';
     else status = 'Waiting for the tribute to finish…';
   } else if (playing && !paused) {
     if (myTurn) status = (pub.last ? `<b class="gold">Your turn!</b> Beat the ${comboText(pub.last.c).toLowerCase()} or pass.` : '<b class="gold">Your lead!</b> Play any combination.') + ' <span class="gd-cdme" data-cd></span>';
@@ -293,6 +293,12 @@ export function render(root, ctx) {
       <button class="btn ghost" data-act="ungroup">Ungroup</button>
       <button class="btn ghost" data-act="sort">${ui.bySuit ? 'Sort: suit' : 'Sort: rank'}</button>
     </div>`;
+  }
+  // tribute: pick a card, then confirm (nothing is sent on the first tap)
+  const tributeTurn = pub.phase === 'return' && (priv?.payOpts || priv?.returnable);
+  if (!tributeTurn) ui.tribSel = null;
+  if (tributeTurn) {
+    controls = `<div class="gd-controls"><button class="btn primary" data-act="tribConfirm" disabled>${priv.payOpts ? 'Confirm tribute' : 'Confirm give-back'}</button><button class="btn ghost" data-act="tribClear">Clear</button></div>`;
   }
   setPart($('.gd-controls-wrap'), controls);
 
@@ -365,8 +371,8 @@ export function render(root, ctx) {
     if (cardEl) {
       const id = cardEl.dataset.id;
       if (P.phase === 'return') {
-        if (ui.optMatch && ui.optMatch(id)) send({ type: 'pay', id });
-        else if (ui.retOK && ui.retOK.has(id)) send({ type: 'giveBack', id });
+        const ok = (ui.optMatch && ui.optMatch(id)) || (ui.retOK && ui.retOK.has(id));
+        if (ok) { ui.tribSel = ui.tribSel === id ? null : id; applySelection(root); }
         return;
       }
       const g = (ui.curGroups || []).find((x) => x.includes(id));
@@ -393,6 +399,15 @@ export function render(root, ctx) {
       render(root, ui.ctx);
     }
     else if (a === 'pass') { ui.sel = new Set(); send({ type: 'pass' }); }
+    else if (a === 'tribConfirm') {
+      const id = ui.tribSel;
+      if (!id) return;
+      ui.tribSel = null;
+      if (ui.optMatch && ui.optMatch(id)) send({ type: 'pay', id });
+      else if (ui.retOK && ui.retOK.has(id)) send({ type: 'giveBack', id });
+      applySelection(root);
+    }
+    else if (a === 'tribClear') { ui.tribSel = null; applySelection(root); }
     else if (a === 'askUndo' || a === 'approveUndo' || a === 'denyUndo') send({ type: a });
     else if (a === 'prepass') { ui.prePass = !ui.prePass; if (ui.prePass) { ui.prePlay = null; ui.msg = 'Pre-pass set: you’ll pass automatically when your turn comes.'; } else ui.msg = ''; render(root, ui.ctx); }
     else if (a === 'clear') { ui.sel = new Set(); applySelection(root); }
@@ -409,7 +424,9 @@ function applySelection(root) {
   const pub = ui.pub;
   if (!pub) return;
   const queued = new Set(ui.prePlay || []);
-  root.querySelectorAll('.gd-hand [data-id]').forEach((el) => { el.classList.toggle('sel', ui.sel.has(el.dataset.id)); el.classList.toggle('pre', queued.has(el.dataset.id)); });
+  root.querySelectorAll('.gd-hand [data-id]').forEach((el) => { el.classList.toggle('sel', ui.sel.has(el.dataset.id) || ui.tribSel === el.dataset.id); el.classList.toggle('pre', queued.has(el.dataset.id)); });
+  const tc = root.querySelector('[data-act=tribConfirm]');
+  if (tc) tc.disabled = !ui.tribSel;
   const sel = [...ui.sel];
   const playing = pub.phase === 'play';
   const myTurn = playing && pub.turn === (ui.ctx?.mySeat ?? 0) && !pub.undoReq;
