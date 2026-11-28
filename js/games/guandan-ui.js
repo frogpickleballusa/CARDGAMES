@@ -319,14 +319,14 @@ export function render(root, ctx) {
   ui.optMatch = optMatch; ui.retOK = retOK;
   const dealing = fx('deal', 'x', 1600).c;
   let idx = 0;
-  const cardIn = (id) => {
+  const cardIn = (id, extra = '') => {
     const i = idx++;
     const d = dealing ? fx('deal', 'a-deal', 450, Math.min(i * 35, 900)) : { c: '', s: '' };
     let cls = '';
     if (pub.phase === 'return') cls = optMatch(id) || (retOK && retOK.has(id)) ? 'opt' : 'dim';
-    return `<div class="gh-slot ${d.c}" style="${d.s}">${card(id, L, { cls })}</div>`;
+    return `<div class="gh-slot ${extra} ${d.c}" style="${d.s}">${card(id, L, { cls })}</div>`;
   };
-  setPart($('.gd-hand'), groups.map((g) => `<div class="grp">${sortIds(g).map(cardIn).join('')}</div>`).join('') + loose.map(cardIn).join(''));
+  setPart($('.gd-hand'), groups.map((g) => `<div class="grp">${sortIds(g).map(cardIn).join('')}</div>`).join('') + loose.map((id, k) => cardIn(id, k === 0 && groups.length ? 'after-grp' : '')).join(''));
   $('.gd-hand').classList.toggle('my-turn', myTurn);
   applySelection(root);
 

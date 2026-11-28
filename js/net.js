@@ -2,8 +2,10 @@
 import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 import { SUPABASE_URL, SUPABASE_KEY } from './config.js';
 
+export const AS = (() => { try { return (new URLSearchParams(location.search).get('as') || '').replace(/\W/g, '').slice(0, 8); } catch (e) { return ''; } })();
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: true, storageKey: 'cg-auth' },
+  // ?as=2 gives a tab its own player identity (handy for testing two players in one browser)
+  auth: { persistSession: true, storageKey: 'cg-auth' + AS },
 });
 
 let user = null;
@@ -23,6 +25,7 @@ const friendly = (e) => {
   const m = e?.message || String(e);
   if (m.includes('room_not_found')) return 'No room with that code.';
   if (m.includes('room_full')) return 'That room is full.';
+  if (m.includes('seat_taken')) return 'Someone is already sitting there.';
   if (m.includes('game_already_started')) return 'That game already started.';
   if (m.includes('duplicate key')) return 'Room code taken — try again.';
   return m;
@@ -37,6 +40,9 @@ export async function createRoom(code, game, cfg, seats) {
 }
 export async function joinRoom(code, name) {
   return check(await sb.rpc('cg_join_room', { p_code: code, p_name: name }));
+}
+export async function pickSeat(code, seat) {
+  return check(await sb.rpc('cg_pick_seat', { p_code: code, p_seat: seat }));
 }
 export async function leaveRoom(code) {
   return check(await sb.rpc('cg_leave_room', { p_code: code }));

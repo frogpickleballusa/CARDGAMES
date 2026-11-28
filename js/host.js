@@ -1,12 +1,17 @@
 // The host runs the game engine (and the bots). Other players send actions;
 // the host validates them, updates the state and publishes public + per-player views.
 export class Host {
-  constructor({ game, code = null, net = null, seats, cfg, mySeat, onView, onError }) {
-    Object.assign(this, { game, code, net, seats, cfg, mySeat, onView, onError });
+  constructor({ game, code = null, net = null, fast = null, seats, cfg, mySeat, onView, onError }) {
+    Object.assign(this, { game, code, net, fast, seats, cfg, mySeat, onView, onError });
     this.q = Promise.resolve();
     this.botTimer = null;
     this.full = null;
     this.dirtySeats = false;
+  }
+
+  // Tell the game which seats are bots (Guandan take-backs skip over bot moves).
+  syncBots() {
+    if (this.full) this.full.botSeats = this.seats.map((s) => !!s?.bot);
   }
 
   names() {
@@ -18,6 +23,8 @@ export class Host {
       this.full = this.game.init(this.cfg, this.seats.length, this.names());
       this.full._lastAction = this.full._lastAction || 0;
       this.full.hostSeat = this.mySeat;
+      this.full._seq = Date.now(); // keeps counting up even across a brand-new game in the same room
+      this.syncBots();
       await this.publish({ clear: true, status: 'playing', seats: true });
       this.scheduleBots();
     });
@@ -26,6 +33,7 @@ export class Host {
   resume(full) {
     this.full = full;
     this.full.hostSeat = this.mySeat;
+    this.syncBots();
     return this.enqueue(async () => {
       await this.publish({ status: 'playing' });
       if (this.net) {
@@ -51,24 +59,46 @@ export class Host {
     return this.enqueue(() => this.applyRemote(row));
   }
 
+  // An action that came over the fast lane (already checked as really from that player).
+  fastAction(uid, action) {
+    return this.enqueue(() => this.applyFrom(uid, action));
+  }
+
   async applyRemote(row) {
     if (!this.full || row.id <= (this.full._lastAction || 0)) return;
     this.full._lastAction = row.id;
-    const seat = this.seats.findIndex((s) => s && !s.bot && s.uid === row.uid);
+    await this.applyFrom(row.uid, row.action, true);
+  }
+
+  // Each move carries a per-device number that only goes up, so a move that arrives twice
+  // (fast lane + database) is only played once.
+  async applyFrom(uid, action, viaDb = false) {
+    if (!this.full || !action) return;
+    const seat = this.seats.findIndex((s) => s && !s.bot && s.uid === uid);
     if (seat < 0) return;
-    await this.apply(seat, row.action, false);
+    const n = action._n;
+    if (n != null) {
+      const seen = (this.full._nonce ||= {});
+      if (n <= (seen[uid] || 0)) { if (viaDb && this.net) await this.publish({ quiet: true }); return; }
+      seen[uid] = n;
+    }
+    await this.apply(seat, action, false);
   }
 
   async apply(seat, action, isLocal) {
     if (action.type === 'restart') {
       if (seat !== this.mySeat) return;
-      const last = this.full?._lastAction || 0;
+      const last = this.full?._lastAction || 0, seq = this.full?._seq || 0, nonce = this.full?._nonce || {};
       this.full = this.game.init(this.cfg, this.seats.length, this.names());
-      this.full._lastAction = last;
+      this.full._lastAction = last; this.full._seq = seq; this.full._nonce = nonce;
       this.full.hostSeat = this.mySeat;
+      this.syncBots();
     } else {
+      // bookkeeping the game doesn't own (a take-back restores an old snapshot, but these must never go backwards)
+      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats };
       try {
         this.game.act(this.full, seat, action);
+        Object.assign(this.full, keep);
       } catch (e) {
         if (isLocal) this.onError?.(e.message);
         if (this.net && !isLocal) await this.publish({}); // keep the record of _lastAction
@@ -121,6 +151,7 @@ export class Host {
       const s = this.seats[seat];
       if (!s) return;
       this.seats[seat] = { ...s, bot: isBot };
+      this.syncBots();
       await this.publish({ seats: true, clear: true });
       this.scheduleBots();
     });
@@ -129,13 +160,18 @@ export class Host {
   // Show the new state on this device right away, then save it in the background.
   // Saves run one at a time in order; if several pile up, only the newest state is written
   // (it contains everything), so a slow connection never holds up the game.
-  async publish({ clear = false, status = null, seats = false }) {
-    const pub = this.game.publicView(this.full);
-    this.onView?.(pub, this.game.privateView(this.full, this.mySeat), this.seats);
+  async publish({ clear = false, status = null, seats = false, quiet = false }) {
+    // every published state gets a number, so devices can ignore anything older that arrives late
+    const seq = quiet ? (this.full._seq || 0) : (this.full._seq = (this.full._seq || 0) + 1);
+    const pub = { ...this.game.publicView(this.full), _seq: seq };
+    delete pub._nonce;
+    if (!quiet) this.onView?.(pub, this.game.privateView(this.full, this.mySeat), this.seats);
     if (!this.net) return;
     const hands = this.seats
-      .map((s, i) => (s && !s.bot && s.uid ? { seat: i, uid: s.uid, view: this.game.privateView(this.full, i) } : null))
+      .map((s, i) => (s && !s.bot && s.uid ? { seat: i, uid: s.uid, view: { ...this.game.privateView(this.full, i), _seq: seq } } : null))
       .filter(Boolean);
+    // fast lane first (guests see the move in a few hundredths of a second), then the database save
+    if (this.fast && !quiet) this.fast.sendViews(hands.filter((h) => h.seat !== this.mySeat), pub).catch((e) => console.warn(e));
     const prev = this.pendingSave;
     this.pendingSave = {
       code: this.code, pub, full: JSON.parse(JSON.stringify(this.full)), hands,

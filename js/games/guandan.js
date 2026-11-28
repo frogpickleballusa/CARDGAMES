@@ -17,9 +17,9 @@ const strip = (f) => { const c = clone({ ...f, prev: null }); delete c.prev; del
 // put the table back the way it was before the last move, keeping who hosts and how far the action log got
 function restore(f, seat) {
   const prev = f.prev;
-  const keep = { hostSeat: f.hostSeat, _lastAction: f._lastAction, k: f.lastEvent?.k || 0 };
+  const keep = { hostSeat: f.hostSeat, botSeats: f.botSeats, _lastAction: f._lastAction, k: f.lastEvent?.k || 0 };
   for (const key of Object.keys(f)) delete f[key];
-  Object.assign(f, prev, { hostSeat: keep.hostSeat, _lastAction: keep._lastAction });
+  Object.assign(f, prev, { hostSeat: keep.hostSeat, botSeats: keep.botSeats, _lastAction: keep._lastAction });
   f.lastEvent = { t: 'undo', seat, k: keep.k + 1 };
   f.turnAt = Date.now();
 }
@@ -77,8 +77,11 @@ const game = {
         fail(GD.pass(f, seat));
         bump({ t: 'pass', seat });
       }
-      // remember the table before this move, so the player can ask to take it back
-      f.prev = before; f.prevSeat = seat; f.timedOut = null;
+      // remember the table before this move, so the player can ask to take it back.
+      // Bot moves don't count: a take-back always goes back to before the last real person's move
+      // (undoing any bot plays that came after it).
+      if (!f.botSeats?.[seat]) { f.prev = before; f.prevSeat = seat; }
+      f.timedOut = null;
       return;
     }
     if (a.type === 'timeout') {

@@ -889,13 +889,14 @@ body[data-game="guandan"] .top .btn { color: #4a3426; }
 .gd-controls .btn { padding: 8px 12px; font-size: .88rem; }
 .gd-hand { display: flex; flex-wrap: wrap; padding: 22px 8px 8px 30px; row-gap: 10px; justify-content: center; background: rgba(255,255,255,.45); border-radius: 18px; border: 1.5px dashed #e8d3a8; min-height: 100px; }
 .gh-slot { margin-left: -22px; }
+.gh-slot.after-grp { margin-left: 18px; } /* clear gap between your last group and the loose cards */
 .gd-hand .gcard { cursor: pointer; transition: transform .15s; }
 .gd-hand .gcard:hover { transform: translateY(-6px); }
 .gd-hand .gcard.sel { transform: translateY(-14px); box-shadow: 0 0 0 3px #ffc93c, 0 6px 10px rgba(122,82,40,.35); }
 .gd-hand .gcard.opt { box-shadow: 0 0 0 3px #ff6b88; animation: optPulse 1.2s infinite; }
 .gd-hand .gcard.dim { opacity: .45; }
 @keyframes optPulse { 50% { box-shadow: 0 0 0 5px rgba(255,107,136,.4); } }
-.grp { display: flex; padding: 0 4px 4px 22px; margin-right: 4px; border-bottom: 3px solid #f4b942; border-radius: 0 0 6px 6px; }
+.grp { display: flex; padding: 0 4px 4px 22px; margin-right: 10px; border-bottom: 3px solid #f4b942; border-radius: 0 0 6px 6px; }
 .gd-hist { margin-top: 10px; background: rgba(255,255,255,.6); border-radius: 12px; padding: 6px 12px; font-size: .85rem; }
 .gd-hist summary { cursor: pointer; color: #9a7f68; }
 .gd-hist ul { margin: 6px 0 0; padding-left: 18px; line-height: 1.6; }
@@ -968,3 +969,11 @@ body.peek #game-root .modal { display: none; }
 .gd-hand .gcard.pre { box-shadow: 0 0 0 3px #7fc8d8, 0 4px 8px rgba(122,82,40,.3); transform: translateY(-8px); }
 .gd-msg { font-size: .8rem; color: #8a6a4a; margin-top: 4px; }
 .gd .btn.primary.on { background: #ffe08a; }
+
+/* seat & team picker on the setup screen */
+.seat-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+.seat-pick { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 10px; border-radius: 12px; border: 2px solid rgba(0,0,0,.1); background: var(--panel, #fff); font: inherit; cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s; }
+.seat-pick.team0 { border-left: 5px solid var(--team0); }
+.seat-pick.team1 { border-left: 5px solid var(--team1); }
+.seat-pick.on { border-color: var(--gold); box-shadow: 0 0 0 3px rgba(255,200,60,.35); transform: translateY(-2px); font-weight: 700; }
+.seat-pick:active { transform: scale(.97); }

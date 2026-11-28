@@ -25,6 +25,12 @@ async function getNet() {
   }
   return net;
 }
+let fastMod = null;
+const getFast = async () => (fastMod ||= await import('./fast.js'));
+// Guests keep only the newest table/hand: updates come by fast lane and by database, in any order.
+const seqOf = (x) => (x && typeof x._seq === 'number' ? x._seq : -1);
+function takePub(p) { if (p && seqOf(p) >= seqOf(S.pub)) { S.pub = p; return true; } return false; }
+function takePriv(v) { if (v && seqOf(v) >= seqOf(S.priv)) { S.priv = v; return true; } return false; }
 const myUid = async () => (await (await getNet()).ensureAuth()).id;
 
 const S = {
@@ -194,7 +200,7 @@ function renderHome() {
     const id = b.dataset.new || b.dataset.practice;
     const g = GAMES[id];
     S.gameId = id;
-    S.setup = { intent: b.dataset.new ? 'online' : 'local', seats: g.defaultSeats, cfg: g.defaultCfg() };
+    S.setup = { intent: b.dataset.new ? 'online' : 'local', seats: g.defaultSeats, cfg: g.defaultCfg(), mySeat: 0 };
     S.screen = 'setup';
     render();
   });
@@ -214,29 +220,44 @@ function renderSetup() {
     <div class="card-panel">
       <h3>${st.intent === 'online' ? 'New room' : 'Practice game'} · ${g.name}</h3>
       ${g.seatOptions.length > 1 ? `<div class="field"><label>Players</label><select id="seats">${g.seatOptions.map((n) => `<option ${n === st.seats ? 'selected' : ''}>${n}</option>`).join('')}</select></div>` : `<p class="muted">${g.seatOptions[0]} players</p>`}
+      ${seatPickHTML(g, st)}
       ${cfgFieldsHTML(g, st.cfg)}
       <button class="btn primary big" id="go">${st.intent === 'online' ? 'Create room' : 'Start practice'}</button>
       ${st.intent === 'local' ? '<p class="muted sm">You play with bots on this device. No internet needed.</p>' : ''}
     </div>`, { back: true });
   bindNav();
   const seatsEl = document.getElementById('seats');
-  if (seatsEl) seatsEl.onchange = () => { st.seats = +seatsEl.value; };
+  if (seatsEl) seatsEl.onchange = () => { st.seats = +seatsEl.value; if (st.mySeat >= st.seats) st.mySeat = 0; renderSetup(); };
+  $app.querySelectorAll('[data-pick]').forEach((b) => b.onclick = () => { st.mySeat = +b.dataset.pick; renderSetup(); });
   $app.querySelectorAll('[data-cfg]').forEach((el) => el.onchange = () => { st.cfg[el.dataset.cfg] = JSON.parse(el.value); });
   document.getElementById('go').onclick = () => (st.intent === 'online' ? createOnline() : startLocal());
+}
+
+// Pick your seat (and so your team) before the game starts.
+function seatPickHTML(g, st) {
+  if (g.teamOf(0) == null) return '';
+  const btns = Array.from({ length: st.seats }, (_, i) => {
+    const t = g.teamOf(i);
+    return `<button class="seat-pick team${t} ${st.mySeat === i ? 'on' : ''}" data-pick="${i}"><span class="team-dot team${t}">${g.teamNames[t]}</span><span>Seat ${i + 1}${st.mySeat === i ? ' · you' : ''}</span></button>`;
+  }).join('');
+  return `<div class="field"><label>Your seat & team</label><div class="seat-picks">${btns}</div>
+    <p class="muted sm">Teammates sit in alternating seats.${st.intent === 'online' ? ' Friends can pick their own seats in the room.' : ''}</p></div>`;
 }
 
 // ---------- local practice ----------
 function startLocal() {
   const g = GAMES[S.gameId];
   const n = S.setup.seats;
-  const seats = [{ name: S.name, bot: false }, ...BOT_NAMES.slice(0, n - 1).map((name) => ({ name, bot: true }))];
+  const me = Math.min(S.setup.mySeat || 0, n - 1);
+  const bots = BOT_NAMES.slice(0, n - 1).map((name) => ({ name, bot: true }));
+  const seats = Array.from({ length: n }, (_, i) => (i === me ? { name: S.name, bot: false } : bots.shift()));
   S.mode = 'local';
   S.seats = seats;
-  S.mySeat = 0;
+  S.mySeat = me;
   S.isHost = true;
   S.code = null;
   S.host = new Host({
-    game: g, seats, cfg: S.setup.cfg, mySeat: 0,
+    game: g, seats, cfg: S.setup.cfg, mySeat: me,
     onView: (pub, priv, seatsNow) => { S.pub = pub; S.priv = priv; S.seats = seatsNow; rerender(); },
     onError: toast,
   });
@@ -256,7 +277,7 @@ async function createOnline() {
     const n = await getNet();
     S.uid = await myUid();
     const seats = Array(S.setup.seats).fill(null);
-    seats[0] = { uid: S.uid, name: S.name, bot: false };
+    seats[Math.min(S.setup.mySeat || 0, S.setup.seats - 1)] = { uid: S.uid, name: S.name, bot: false };
     let room = null;
     for (let i = 0; i < 4 && !room; i++) {
       try { room = await n.createRoom(randomCode(), g.id, S.setup.cfg, seats); }
@@ -288,9 +309,22 @@ async function enterRoom(room) {
   S.unsub?.();
   S.unsub = n.subscribe(room.code, {
     onRoom: onRoomUpdate,
-    onView: (row) => { if (row.seat === S.mySeat) { S.priv = row.view; rerender(); } },
+    onView: (row) => { if (row.seat === S.mySeat && takePriv(row.view)) rerender(); },
     onAction: S.isHost ? (row) => S.host?.remote(row) : null,
   });
+  S.fast?.stop();
+  S.fast = null;
+  try {
+    const { Fast } = await getFast();
+    const code = room.code;
+    S.fast = new Fast({
+      code, uid: S.uid, isHost: S.isHost,
+      onUp: (uid, action) => S.host?.fastAction(uid, action),
+      onDown: (pub, view) => { if (S.code !== code || S.isHost) return; const a = takePub(pub), b = takePriv(view); if (a || b) rerender(); },
+    });
+    S.fast.start().catch((e) => console.warn('fast lane off', e)); // connects in the background
+    if (S.host) S.host.fast = S.fast;
+  } catch (e) { console.warn('fast lane off', e); S.fast = null; }
   if (room.status === 'playing') await enterGame(room);
   else { S.screen = 'lobby'; render(); }
 }
@@ -302,7 +336,7 @@ async function enterGame(room) {
   if (S.isHost) {
     if (!S.host) {
       S.host = new Host({
-        game: g, code: room.code, net: n, seats: room.seats, cfg: room.cfg, mySeat: S.mySeat,
+        game: g, code: room.code, net: n, fast: S.fast, seats: room.seats, cfg: room.cfg, mySeat: S.mySeat,
         onView: (pub, priv, seatsNow) => { S.pub = pub; S.priv = priv; S.seats = seatsNow; rerender(); },
         onError: toast,
       });
@@ -311,9 +345,9 @@ async function enterGame(room) {
       else await S.host.start();
     }
   } else {
-    S.pub = room.pub;
+    takePub(room.pub);
     const v = await n.fetchMyView(room.code);
-    if (v) S.priv = v.view;
+    if (v) takePriv(v.view);
   }
   render();
 }
@@ -330,7 +364,7 @@ function onRoomUpdate(row) {
   }
   if (row.status === 'playing') {
     if (wasLobby) { enterGame(row); return; }
-    if (!S.isHost) S.pub = row.pub;
+    if (!S.isHost) takePub(row.pub);
   }
   rerender();
 }
@@ -349,7 +383,7 @@ async function refresh() {
     onRoomUpdate(room);
     if (room.status === 'playing' && !S.isHost) {
       const v = await n.fetchMyView(S.code);
-      if (v) { S.priv = v.view; rerender(); }
+      if (v && takePriv(v.view)) rerender();
     }
   } catch (e) { console.warn(e); }
 }
@@ -388,6 +422,7 @@ function renderLobby() {
       if (!s) ctl = `<button class="btn xs" data-addbot="${i}">+ Bot</button>`;
       else if (s.uid !== S.uid) ctl = `<button class="btn xs" data-remove="${i}">${s.bot ? 'Remove' : 'Kick'}</button>`;
     }
+    if (!S.isHost && (!s || s.bot)) ctl = `<button class="btn xs" data-sit="${i}">Sit here</button>`;
     return `<div class="lobby-seat ${S.lobbySel === i ? 'sel' : ''} ${t != null ? 'team' + t : ''}" ${S.isHost ? `data-seat="${i}"` : ''}>${teamLbl}<div class="who">${who}</div>${ctl}</div>`;
   }).join('');
   $app.innerHTML = shell(g.name, `
@@ -398,7 +433,7 @@ function renderLobby() {
     </div>
     <div class="card-panel">
       <h3>Players (${filled}/${seats.length})</h3>
-      ${S.isHost && g.teamOf(0) != null ? '<p class="muted sm">Teammates sit in alternating seats. Tap two seats to swap them.</p>' : ''}
+      ${g.teamOf(0) != null ? `<p class="muted sm">Teammates sit in alternating seats. ${S.isHost ? 'Tap two seats to swap them (tap your own seat, then an open one to move).' : 'Tap “Sit here” to pick your seat and team.'}</p>` : (!S.isHost ? '<p class="muted sm">Tap “Sit here” to pick a seat.</p>' : '')}
       <div class="lobby-seats">${seatHTML}</div>
     </div>
     ${g.cfgFields.length ? `<div class="card-panel">
@@ -411,6 +446,11 @@ function renderLobby() {
   bindNav();
   document.getElementById('invite').onclick = copyInvite;
   $app.querySelector('[data-rules]').onclick = () => { S.rulesFor = g.id; render(); };
+  $app.querySelectorAll('[data-sit]').forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { const n = await getNet(); const r = await n.pickSeat(S.code, +b.dataset.sit); if (r) onRoomUpdate(r); }
+    catch (e) { toast(e.message); b.disabled = false; }
+  });
   if (!S.isHost) return;
   $app.querySelectorAll('[data-cfg]').forEach((el) => el.onchange = () => lobbyOp((seats, cfg) => ({ cfg: { ...cfg, [el.dataset.cfg]: JSON.parse(el.value) } })));
   $app.querySelectorAll('[data-addbot]').forEach((b) => b.onclick = (e) => {
@@ -449,7 +489,7 @@ function renderLobby() {
     S.mySeat = seatsNow.findIndex((s) => s && s.uid === S.uid);
     S.seats = seatsNow;
     S.host = new Host({
-      game: g, code: S.code, net: n, seats: seatsNow, cfg: fresh.cfg, mySeat: S.mySeat,
+      game: g, code: S.code, net: n, fast: S.fast, seats: seatsNow, cfg: fresh.cfg, mySeat: S.mySeat,
       onView: (pub, priv, sNow) => { S.pub = pub; S.priv = priv; S.seats = sNow; rerender(); },
       onError: toast,
     });
@@ -461,7 +501,10 @@ function renderLobby() {
 // ---------- game ----------
 function send(action) {
   if (S.host) return S.host.local(action);
-  getNet().then((n) => n.sendAction(S.code, action)).catch((e) => toast('Could not send: ' + e.message));
+  // fast lane straight to the host, plus the database as the backup (the host plays it only once)
+  const a = { ...action, _n: fastMod ? fastMod.nextNonce() : Date.now() };
+  S.fast?.sendAction(a).catch(() => {});
+  getNet().then((n) => n.sendAction(S.code, a)).catch((e) => toast('Could not send: ' + e.message));
 }
 
 function renderGame() {
@@ -481,6 +524,7 @@ async function leave() {
   if (S.mode === 'online') {
     S.host?.stop();
     S.unsub?.();
+    S.fast?.stop(); S.fast = null;
     if (S.room?.status === 'lobby' && !S.isHost) { try { await net.leaveRoom(S.code); } catch {} }
   }
   Object.assign(S, { screen: 'home', mode: null, code: null, room: null, host: null, unsub: null, pub: null, priv: null, isHost: false, mySeat: null, lobbySel: null, menu: false });
