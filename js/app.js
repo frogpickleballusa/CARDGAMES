@@ -103,7 +103,7 @@ function shell(title, body, opts = {}) {
   return `<header class="top">
     ${opts.back ? '<button class="btn sm ghost" data-nav="home">← Home</button>' : '<span class="brand"><img src="icons/logo.svg" alt="" class="brand-logo"> Card Night</span>'}
     <span class="title">${title}</span>
-    ${opts.menu ? '<button class="btn sm ghost" data-nav="menu">☰</button>' : '<span></span>'}
+    ${opts.menu ? `<span class="top-actions">${opts.pause ? '<button class="btn sm ghost pause-btn" data-nav="pause" title="Pause the game for everyone">⏸</button>' : ''}<button class="btn sm ghost" data-nav="menu">☰</button></span>` : '<span></span>'}
   </header><main>${body}</main>`;
 }
 
@@ -111,6 +111,7 @@ function bindNav() {
   $app.querySelectorAll('[data-nav]').forEach((b) => b.onclick = async () => {
     if (b.dataset.nav === 'home') await leave();
     if (b.dataset.nav === 'menu') { S.menu = true; render(); }
+    if (b.dataset.nav === 'pause' && S.pub) send({ type: S.pub._pause ? '_resume' : '_pause' });
   });
 }
 
@@ -511,13 +512,37 @@ function renderGame() {
   const g = GAMES[S.gameId];
   let root = document.getElementById('game-root');
   if (!root || root.dataset.game !== g.id) {
-    $app.innerHTML = shell(`${g.name}${S.code ? ` <span class="muted">· ${S.code}</span>` : ''}`, `<div id="game-root" data-game="${g.id}"></div>`, { back: true, menu: true });
+    $app.innerHTML = shell(`${g.name}${S.code ? ` <span class="muted">· ${S.code}</span>` : ''}`, `<div id="game-root" data-game="${g.id}"></div>`, { back: true, menu: true, pause: true });
     bindNav();
     root = document.getElementById('game-root');
   }
   if (!S.pub) { root.innerHTML = '<p class="center muted">Loading game…</p>'; return; }
   g.render(root, { pub: S.pub, priv: S.priv, mySeat: S.mySeat, send, isHost: S.isHost, seats: S.seats });
+  renderPause();
 }
+
+// ---------- pause (any player can pause or resume, for everyone) ----------
+const pauseLayer = document.createElement('div');
+pauseLayer.id = 'pauseLayer';
+document.body.appendChild(pauseLayer);
+let pauseKey = '';
+function renderPause() {
+  const p = S.screen === 'game' ? S.pub?._pause : null;
+  document.body.classList.toggle('paused', !!p);
+  const btn = $app.querySelector('[data-nav=pause]');
+  if (btn) { btn.textContent = p ? '▶' : '⏸'; btn.title = p ? 'Resume the game' : 'Pause the game for everyone'; }
+  const who = p ? (p.by === S.mySeat ? 'You' : esc(S.seats?.[p.by]?.name || 'Someone')) : '';
+  const key = p ? `${p.by}:${p.at}` : '';
+  if (key === pauseKey) return;
+  pauseKey = key;
+  pauseLayer.innerHTML = p ? `<div class="pause-box">
+      <div class="pause-icon">⏸</div>
+      <h3>Game paused</h3>
+      <p class="muted">${who} paused the game. Timers and bots are waiting.</p>
+      <button class="btn primary big" data-resume>▶ Resume</button>
+    </div>` : '';
+}
+pauseLayer.onclick = (e) => { if (e.target.closest('[data-resume]') && S.pub?._pause) send({ type: '_resume' }); };
 
 async function leave() {
   if (S.mode === 'local') S.host?.stop();
@@ -530,6 +555,7 @@ async function leave() {
   Object.assign(S, { screen: 'home', mode: null, code: null, room: null, host: null, unsub: null, pub: null, priv: null, isHost: false, mySeat: null, lobbySel: null, menu: false });
   history.replaceState(null, '', location.pathname);
   render();
+  renderPause();
 }
 
 // ---------- "See the table" on results screens ----------

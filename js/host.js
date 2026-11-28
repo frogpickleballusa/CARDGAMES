@@ -86,6 +86,26 @@ export class Host {
   }
 
   async apply(seat, action, isLocal) {
+    if (action.type === '_pause' || action.type === '_resume') {
+      // any player can pause or resume; while paused, bots, the turn timer and moves all wait
+      if (!this.full) return;
+      const p = this.full._pause;
+      if (action.type === '_pause') {
+        if (p) return;
+        this.full._pause = { by: seat, at: Date.now() };
+      } else {
+        if (!p) return;
+        if (typeof this.full.turnAt === 'number') this.full.turnAt += Date.now() - p.at; // give back the time spent paused
+        this.full._pause = null;
+      }
+      await this.publish({});
+      this.scheduleBots();
+      return;
+    }
+    if (this.full?._pause && action.type !== 'restart') {
+      if (isLocal) this.onError?.('The game is paused. Tap Resume to keep playing.');
+      return;
+    }
     if (action.type === 'restart') {
       if (seat !== this.mySeat) return;
       const last = this.full?._lastAction || 0, seq = this.full?._seq || 0, nonce = this.full?._nonce || {};
@@ -95,7 +115,7 @@ export class Host {
       this.syncBots();
     } else {
       // bookkeeping the game doesn't own (a take-back restores an old snapshot, but these must never go backwards)
-      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats };
+      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats, _pause: this.full._pause };
       try {
         this.game.act(this.full, seat, action);
         Object.assign(this.full, keep);
@@ -112,7 +132,7 @@ export class Host {
   // Turn timer: games that have one report a deadline; when a human's time runs out the host plays a time-out for them.
   scheduleTimer() {
     clearTimeout(this.turnTimer);
-    if (!this.full || !this.game.deadline) return;
+    if (!this.full || !this.game.deadline || this.full._pause) return;
     const d = this.game.deadline(this.full);
     if (!d || this.seats[d.seat]?.bot) return;
     this.turnTimer = setTimeout(() => this.enqueue(async () => {
@@ -127,7 +147,7 @@ export class Host {
   scheduleBots() {
     this.scheduleTimer();
     clearTimeout(this.botTimer);
-    if (!this.full) return;
+    if (!this.full || this.full._pause) return;
     const botSeat = () => {
       const req = this.game.pending(this.full).find((x) => this.seats[x]?.bot);
       if (req != null) return req;
@@ -163,7 +183,7 @@ export class Host {
   async publish({ clear = false, status = null, seats = false, quiet = false }) {
     // every published state gets a number, so devices can ignore anything older that arrives late
     const seq = quiet ? (this.full._seq || 0) : (this.full._seq = (this.full._seq || 0) + 1);
-    const pub = { ...this.game.publicView(this.full), _seq: seq };
+    const pub = { ...this.game.publicView(this.full), _seq: seq, _pause: this.full._pause || null };
     delete pub._nonce;
     if (!quiet) this.onView?.(pub, this.game.privateView(this.full, this.mySeat), this.seats);
     if (!this.net) return;
