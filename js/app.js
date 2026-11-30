@@ -527,6 +527,14 @@ function send(action) {
   const a = { ...action, _n: fastMod ? fastMod.nextNonce() : Date.now() };
   S.fast?.sendAction(a).catch(() => {});
   getNet().then((n) => n.sendAction(S.code, a)).catch((e) => toast('Could not send: ' + e.message));
+  // weak connections can swallow a send without an error: if the table hasn't moved in 5 s, send the
+  // same move again (it carries the same number, so the host still plays it only once)
+  const seq = S.pub?._seq, code = S.code;
+  setTimeout(() => {
+    if (S.code !== code || S.pub?._seq !== seq) return;
+    S.fast?.sendAction(a).catch(() => {});
+    getNet().then((n) => n.sendAction(S.code, a)).catch((e) => toast('Could not send: ' + e.message));
+  }, 5000);
 }
 
 function renderGame() {
