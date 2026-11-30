@@ -43,7 +43,7 @@ const game = {
     { key: 'lv1', label: 'Team Robin starts on', options: RANKS.map((r) => [r, RK(r)]) },
     { key: 'decl', label: 'First hand is played at', options: [[0, 'Team Yolk’s level'], [1, 'Team Robin’s level']] },
     { key: 'timer', label: 'Turn timer', options: [[20, '20 seconds'], [0, 'Off'], [10, '10 seconds'], [15, '15 seconds'], [30, '30 seconds'], [45, '45 seconds'], [60, '60 seconds']] },
-    { key: 'botLevel', label: 'New bots start as', options: [['medium', 'Medium'], ['hard', 'Hard (plays for its team)']] },
+    { key: 'botLevel', label: 'New bots start as', options: [['medium', 'Medium'], ['hard', 'Hard (plays for its team)'], ['expert', 'Expert (plans the whole hand)']] },
   ],
   defaultCfg: () => ({ lv0: 2, lv1: 2, decl: 0, botLevel: 'medium', timer: 20 }),
   rulesHTML: `
@@ -56,7 +56,7 @@ const game = {
     <p><b>Take-backs:</b> right after your own move you can ask to take it back, even after bots have played since (their moves are undone too). The host can undo their own move straight away; anyone else's request waits for the host to approve or deny it.</p>
     <p><b>End of a hand:</b> the last play and everyone's leftover cards stay on show until the host deals the next hand. <b>Recap</b> replays any hand of the game with every hand face-up, for everyone.</p>
     <p><b>Pause:</b> anyone can pause the game for everyone (⏸ at the top); timers and bots wait until someone resumes.</p>
-    <p><b>Turn timer</b> (if on): when your time runs out you pass automatically, or if you were leading, the lead moves to the next player. There's no timer on the very first play of the game; every other turn is timed, including leading a new trick or a new hand.</p>
+    <p><b>Turn timer</b> (if on): when your time runs out you pass automatically, or if you were leading, the lead moves to the next player. The opening lead of each hand is untimed; the timer starts once the first cards are played, and every turn after that is timed, including leading a new trick.</p>
     <p>Swipe sideways across your cards to flip them face down (swipe again to show them).</p>
     <p class="muted sm">Rules engine from the Guandan Table site.</p>`,
 
@@ -138,11 +138,11 @@ const game = {
     throw new Error('Unknown action');
   },
 
-  // Turn timer: no timer on the very first play of the game; every other turn (including new tricks and new hands) is timed.
+  // Turn timer: the opening lead of each hand is untimed; every turn after the first play is timed.
   deadline(f) {
     const secs = typeof f.timer === 'number' ? f.timer : 0;
     if (!secs || f.phase !== 'play' || f.undoReq) return null;
-    if (f.hand === 1 && !f.log?.length && !f.last) return null; // no timer on the very first play of the game
+    if (!f.log?.length && !f.last) return null; // no timer until the first play of each hand
     return { seat: f.turn, at: (f.turnAt || Date.now()) + secs * 1000 };
   },
 

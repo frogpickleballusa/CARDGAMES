@@ -422,8 +422,8 @@ function renderLobby() {
     if (s?.bot && g.perBotLevel) {
       const lv = s.level || room.cfg?.botLevel || 'medium';
       ctl += S.isHost
-        ? `<select class="bot-lv" data-botlv="${i}" aria-label="Bot difficulty"><option value="medium" ${lv === 'medium' ? 'selected' : ''}>Medium</option><option value="hard" ${lv === 'hard' ? 'selected' : ''}>Hard</option></select>`
-        : `<span class="tag">${lv === 'hard' ? 'Hard' : 'Medium'}</span>`;
+        ? `<select class="bot-lv" data-botlv="${i}" aria-label="Bot difficulty"><option value="medium" ${lv === 'medium' ? 'selected' : ''}>Medium</option><option value="hard" ${lv === 'hard' ? 'selected' : ''}>Hard</option><option value="expert" ${lv === 'expert' ? 'selected' : ''}>Expert</option></select>`
+        : `<span class="tag">${({ hard: 'Hard', expert: 'Expert' })[lv] || 'Medium'}</span>`;
     }
     if (S.isHost) {
       if (!s) ctl = `<button class="btn xs" data-addbot="${i}">+ Bot</button>`;
@@ -473,7 +473,7 @@ function renderLobby() {
   $app.querySelectorAll('[data-botlv]').forEach((el) => {
     el.onclick = (e) => e.stopPropagation();
     el.onchange = () => {
-      const i = +el.dataset.botlv, level = el.value === 'hard' ? 'hard' : 'medium';
+      const i = +el.dataset.botlv, level = ['hard', 'expert'].includes(el.value) ? el.value : 'medium';
       lobbyOp((seats) => { if (!seats[i]?.bot) return null; seats[i] = { ...seats[i], level }; return { seats }; });
     };
   });
