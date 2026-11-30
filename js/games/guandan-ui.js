@@ -285,13 +285,15 @@ export function render(root, ctx) {
     const canUndo = pub.canUndo === me && !paused;
     controls = `<div class="gd-controls">
       <button class="btn primary ${ui.prePlay && !myTurn ? 'on' : ''}" data-act="play">Play</button>
-      <button class="btn" data-act="pass" ${canPass ? '' : 'disabled'}>Pass</button>
+      ${myTurn
+        ? `<button class="btn" data-act="pass" ${canPass ? '' : 'disabled'}>Pass</button>`
+        : `<button class="btn ${ui.prePass ? 'on' : ''}" data-act="pass" ${!pub.out.includes(me) && !paused ? '' : 'disabled'} title="Pass automatically when your turn comes">${ui.prePass ? '✓ Pre-pass on' : 'Pre-pass'}</button>`}
       ${canUndo ? '<button class="btn undo" data-act="askUndo">↩ Take back</button>' : ''}
-      ${!myTurn && !pub.out.includes(me) && !paused ? `<button class="btn ${ui.prePass ? 'on' : ''}" data-act="prepass" title="Pass automatically when your turn comes">${ui.prePass ? '✓ Pre-pass on' : 'Pre-pass'}</button>` : ''}
       <button class="btn ghost" data-act="clear">Clear</button>
       <button class="btn ghost" data-act="group">Group</button>
       <button class="btn ghost" data-act="ungroup">Ungroup</button>
       <button class="btn ghost" data-act="sort">${ui.bySuit ? 'Sort: suit' : 'Sort: rank'}</button>
+      ${pub.recapHands?.length ? '<button class="btn ghost" data-act="recap">🎞 Past hands</button>' : ''}
     </div>`;
   }
   // tribute: pick a card, then confirm (nothing is sent on the first tap)
@@ -351,13 +353,19 @@ export function render(root, ctx) {
     const rows = r.out.map((s, i) => { const a = fx('results', 'a-slide', 450, 250 + i * 110); return `<li class="${a.c} team${team(s)}" style="${a.s}"><span class="rp">${MEDAL[i] || PLACE[i]}</span><span class="r-egg">${chickSVG(team(s))}</span><b>${esc(names[s])}</b><span class="muted">${TEAM[team(s)]}</span></li>`; }).join('');
     const over = pub.phase === 'over';
     const winTeam = over ? pub.winner : r.T;
+    const hostName = esc(names[hostSeat] || 'the host');
+    // everyone who still held cards when the hand ended, cards face up
+    const left = r.left ? Object.keys(r.left).map(Number).filter((s) => r.left[s].length).map((s) => `<div class="gd-left team${team(s)}"><div><b>${esc(names[s])}</b> <span class="muted">${r.left[s].length} card${r.left[s].length > 1 ? 's' : ''} left</span></div>
+      <div class="gd-left-cards">${GD().sortHand(r.left[s], L).map((id) => card(id, L, { cls: 'sm' })).join('')}</div></div>`).join('') : '';
     modal = `<div class="modal"><div class="modal-box gd-modal ${m.c}" style="${m.s}">
       <div class="gd-win-eggs">${[0, 1, 2].map((i) => `<span style="--d:${i * 0.15}s">${over ? chickSVG(winTeam) : eggSVG(winTeam)}</span>`).join('')}</div>
       <h3>${over ? `🏆 ${TEAM[winTeam]} wins the game!` : `${TEAM[r.T]} wins hand ${pub.hand}!`}</h3>
       <p class="center">${over ? 'They won a hand at level A. Egg-cellent!' : `Level ${RK(r.before)} → <b>${RK(r.after)}</b> (+${r.up})${r.T === 0 ? ' 🟡' : ' 🔵'}`}</p>
       <ol class="finish">${rows}</ol>
-      ${over ? (isHost ? '<button class="btn primary" data-act="restart">Play again</button>' : '<p class="muted center">Waiting for the host to start a new game.</p>') : '<button class="btn primary" data-act="next">Deal next hand</button>'}
-      <button class="btn ghost" data-peek="1">👀 See the table</button>
+      ${left ? `<div class="gd-lefts"><h4>Cards left</h4>${left}</div>` : ''}
+      ${over ? (isHost ? '<button class="btn primary" data-act="restart">Play again</button>' : `<p class="muted center">Waiting for ${hostName} (host) to start a new game.</p>`)
+        : (me === hostSeat ? '<button class="btn primary" data-act="next">Deal next hand</button>' : `<p class="muted center">Waiting for ${hostName} (host) to deal the next hand.</p>`)}
+      <div class="row center-row"><button class="btn" data-act="recap">🎞 Recap</button><button class="btn ghost" data-peek="1">👀 See the table</button></div>
     </div></div>`;
   }
   setPart($('.gd-modal-host'), modal);
@@ -398,7 +406,15 @@ export function render(root, ctx) {
       ui.msg = `Pre-play set: ${ids.length} card${ids.length > 1 ? 's' : ''} will play the moment your turn comes, if they beat the table. Tap again to cancel.`;
       render(root, ui.ctx);
     }
-    else if (a === 'pass') { ui.sel = new Set(); send({ type: 'pass' }); }
+    else if (a === 'pass') {
+      const meNow = ui.ctx?.mySeat ?? 0;
+      if (P.phase === 'play' && P.turn === meNow && !P.undoReq) { ui.sel = new Set(); ui.prePass = false; send({ type: 'pass' }); return; }
+      // not my turn: Pass doubles as pre-pass
+      ui.prePass = !ui.prePass;
+      if (ui.prePass) { ui.prePlay = null; ui.msg = 'Pre-pass set: you’ll pass automatically when your turn comes. Tap again to cancel.'; } else ui.msg = '';
+      render(root, ui.ctx);
+    }
+    else if (a === 'recap') openRecap(P.phase === 'done' || P.phase === 'over' ? P.hand : null);
     else if (a === 'tribConfirm') {
       const id = ui.tribSel;
       if (!id) return;
@@ -409,7 +425,6 @@ export function render(root, ctx) {
     }
     else if (a === 'tribClear') { ui.tribSel = null; applySelection(root); }
     else if (a === 'askUndo' || a === 'approveUndo' || a === 'denyUndo') send({ type: a });
-    else if (a === 'prepass') { ui.prePass = !ui.prePass; if (ui.prePass) { ui.prePlay = null; ui.msg = 'Pre-pass set: you’ll pass automatically when your turn comes.'; } else ui.msg = ''; render(root, ui.ctx); }
     else if (a === 'clear') { ui.sel = new Set(); applySelection(root); }
     else if (a === 'group') { if (ui.sel.size < 2) return; const ids = [...ui.sel]; const gk = `h${P.hand}`; ui.groups[gk] = [...(ui.groups[gk] || []).map((g) => g.filter((x) => !ui.sel.has(x))).filter((g) => g.length), ids]; ui.sel = new Set(); render(root, ui.ctx); }
     else if (a === 'ungroup') { const gk = `h${P.hand}`; ui.groups[gk] = ui.sel.size ? (ui.groups[gk] || []).filter((g) => !g.some((x) => ui.sel.has(x))) : []; ui.sel = new Set(); render(root, ui.ctx); }
@@ -417,6 +432,24 @@ export function render(root, ctx) {
     else if (a === 'next') send({ type: 'next' });
     else if (a === 'restart') send({ type: 'restart' });
   };
+}
+
+// ---------- recap: replay any finished hand with every hand face up ----------
+let recapLayer = null;
+async function openRecap(hand) {
+  if (!recapLayer) { recapLayer = document.createElement('div'); recapLayer.className = 'gd-recap-layer'; document.body.appendChild(recapLayer); }
+  recapLayer.hidden = false;
+  recapLayer.innerHTML = '<div class="rc"><p>Loading the recap…</p></div>';
+  let list = [];
+  try { list = (await ui.ctx?.recaps?.()) || []; } catch (e) { recapLayer.innerHTML = `<div class="rc"><p>Couldn’t load the recap: ${esc(e.message)}</p><button class="rc-btn" data-x>Close</button></div>`; recapLayer.querySelector('[data-x]').onclick = () => { recapLayer.hidden = true; }; return; }
+  globalThis.GDRecap.mount(recapLayer, list, {
+    card: (id, L) => card(id, L, { cls: 'sm' }),
+    me: ui.ctx?.mySeat ?? 0,
+    team: (s) => s % 2,
+    teamName: (t) => TEAM[t],
+    hand,
+    onClose: () => { recapLayer.hidden = true; },
+  });
 }
 
 // Selected cards lift up; the preview line and the Play button follow the selection. No full redraw.

@@ -154,6 +154,8 @@
     for (let i = 0; i < S.n; i++) S.hands[i] = sortHand(hands[i], S.L);
     S.turn = lead;
     S.phase = S.tribute.some(x => typeof x === 'object' && (!x.gave || !x.back)) ? 'return' : 'play';
+    S.rec = null;
+    if (S.phase === 'play') startRecord(S);
     return S;
   }
 
@@ -163,6 +165,10 @@
   }
 
   function finish(S) {
+    // what everyone still holding cards had left, revealed now that the hand is over
+    const left = {};
+    for (let k = 0; k < S.n; k++) if (S.hands[k].length) left[k] = S.hands[k].slice();
+    const lastPlay = S.last ? clone(S.last) : null;
     let i = S.out.length ? S.out[S.out.length - 1] : 0;
     while (active(S).length) { i = nextActive(S, i); S.out.push(i); S.hands[i] = []; }
     const sc = score(S.out), T = sc.T;
@@ -170,9 +176,13 @@
     let won = false;
     if (S.decl === T && S.L === 14) { won = true; S.winner = T; }
     else S.levels[T] = Math.min(14, before + sc.up);
-    S.result = { out: S.out.slice(), ...sc, before, after: S.levels[T], won };
+    S.result = { out: S.out.slice(), ...sc, before, after: S.levels[T], won, left, lastPlay };
     S.phase = won ? 'over' : 'done';
     S.last = null; S.passed = [];
+    if (S.rec) {
+      S.recaps = [...(S.recaps || []), { ...S.rec, out: S.out.slice(), result: { T, up: sc.up, sum: sc.sum, before, after: S.levels[T], won }, left }];
+      S.rec = null;
+    }
   }
 
   function play(S, seat, ids) {
@@ -188,6 +198,7 @@
     S.log = [...S.log.slice(-6), { seat, c, ids: S.last.ids }];
     S.autoPassed = [];
     if (!S.hands[seat].length) S.out.push(seat);
+    record(S, { s: seat, t: 'play', ids: S.last.ids, c: S.last.c });
     if (new Set(active(S).map(team)).size <= 1) { finish(S); return null; }
     S.turn = nextActive(S, seat);
     advance(S);
@@ -211,18 +222,18 @@
       const t = S.turn, h = S.hands[t];
       if (!h.length || h.length >= 4 || S.last.ids.length <= h.length) return;
       S.autoPassed = [...(S.autoPassed || []), t];
-      doPass(S, t);
+      doPass(S, t, 'auto');
     }
   }
   function pass(S, seat) {
     if (S.phase !== 'play' || S.turn !== seat) return 'Not your turn.';
     if (!S.last) return 'You lead this trick, so you must play.';
     S.autoPassed = [];
-    doPass(S, seat);
+    doPass(S, seat, S._why || 'pass');
     advance(S);
     return null;
   }
-  function doPass(S, seat) {
+  function doPass(S, seat, why) {
     S.passed = [...S.passed, seat];
     const w = S.last.seat;
     if (active(S).filter(i => i !== w).every(i => S.passed.includes(i))) {
@@ -235,6 +246,7 @@
     } else {
       S.turn = nextActive(S, seat);
     }
+    record(S, { s: seat, t: why || 'pass', clr: !S.last });
   }
 
   // A tribute receiver must hand back a card of 10 or lower, never a joker or a card of the level
@@ -253,7 +265,7 @@
     S.hands[seat] = S.hands[seat].filter(c => c !== id);
     S.hands[x.from] = sortHand([...S.hands[x.from], id], S.L);
     x.back = id;
-    if (!S.tribute.some(t => typeof t === 'object' && (!t.gave || !t.back))) S.phase = 'play';
+    if (!S.tribute.some(t => typeof t === 'object' && (!t.gave || !t.back))) { S.phase = 'play'; startRecord(S); }
     return null;
   }
   // A payer whose highest card comes in several suits chooses which one to pay.
@@ -271,15 +283,25 @@
   // Timer ran out: pass if there is something to beat; if this seat was leading, hand the lead to the next player.
   function timeout(S, seat) {
     if (S.phase !== 'play' || S.turn !== seat) return 'Not your turn.';
-    if (S.last) return pass(S, seat);
+    if (S.last) { S._why = 'timeout'; const e = pass(S, seat); delete S._why; return e; }
     S.turn = nextActive(S, seat);
+    record(S, { s: seat, t: 'skip' });
     return null;
   }
+
+  // ---- hand recording, for the recap shown after each hand ----
+  // The record holds everyone's cards, so it stays private until the hand is over.
+  function startRecord(S) {
+    S.rec = { hand: S.hand, L: S.L, n: S.n, names: S.names.slice(), lead: S.turn, start: {}, moves: [], tribute: clone(S.tribute || []) };
+    for (let i = 0; i < S.n; i++) S.rec.start[i] = S.hands[i].slice();
+  }
+  function record(S, m) { if (S.rec) S.rec.moves.push(m); }
+  const clone = x => JSON.parse(JSON.stringify(x));
   function nextHand(S) {
     const T = S.result.T;
     S.decl = T; S.L = S.levels[T]; S.hand += 1;
     return deal(S, S.result);
   }
 
-  Object.assign(G, { pay, timeout, giveBack, returnable, canBeat, P, team, ov, isWild, analyze, beats, choose, sortHand, newGame, play, pass, nextHand, nextActive, deck, score });
+  Object.assign(G, { startRecord, pay, timeout, giveBack, returnable, canBeat, P, team, ov, isWild, analyze, beats, choose, sortHand, newGame, play, pass, nextHand, nextActive, deck, score });
 })(typeof window !== 'undefined' ? (window.GD = {}) : typeof module !== 'undefined' ? module.exports : (globalThis.GD = {}));

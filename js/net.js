@@ -72,6 +72,15 @@ export async function hostSave({ code, ver = null, seats = null, cfg = null, sta
   return v;
 }
 
+// Finished-hand recaps (Guandan): the host saves each one; anyone in the room can read them.
+export async function saveRecap(code, gid, hand, data) {
+  check(await sb.from('cg_recaps').upsert({ code, gid, hand, data }));
+}
+export async function fetchRecaps(code, gid) {
+  const rows = check(await sb.from('cg_recaps').select('hand,data').eq('code', code).eq('gid', gid).order('hand'));
+  return (rows || []).map((r) => r.data);
+}
+
 // Subscribe to room/hand/action changes. Returns an unsubscribe function.
 export function subscribe(code, { onRoom, onView, onAction }) {
   const ch = sb.channel('cg-' + code + '-' + Math.random().toString(36).slice(2, 7));

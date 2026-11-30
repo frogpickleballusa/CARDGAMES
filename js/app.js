@@ -419,11 +419,17 @@ function renderLobby() {
     const teamLbl = t != null ? `<span class="team-dot team${t}">${g.teamNames[t]}</span>` : `<span class="muted">Seat ${i + 1}</span>`;
     let who = s ? `<b>${esc(s.name)}</b>${s.bot ? ' <span class="tag bot">BOT</span>' : ''}${s.uid === room.host_uid ? ' <span class="tag">host</span>' : ''}${s.uid === S.uid ? ' <span class="muted">(you)</span>' : ''}` : '<span class="muted">Open seat</span>';
     let ctl = '';
+    if (s?.bot && g.perBotLevel) {
+      const lv = s.level || room.cfg?.botLevel || 'medium';
+      ctl += S.isHost
+        ? `<select class="bot-lv" data-botlv="${i}" aria-label="Bot difficulty"><option value="medium" ${lv === 'medium' ? 'selected' : ''}>Medium</option><option value="hard" ${lv === 'hard' ? 'selected' : ''}>Hard</option></select>`
+        : `<span class="tag">${lv === 'hard' ? 'Hard' : 'Medium'}</span>`;
+    }
     if (S.isHost) {
       if (!s) ctl = `<button class="btn xs" data-addbot="${i}">+ Bot</button>`;
-      else if (s.uid !== S.uid) ctl = `<button class="btn xs" data-remove="${i}">${s.bot ? 'Remove' : 'Kick'}</button>`;
+      else if (s.uid !== S.uid) ctl += `<button class="btn xs" data-remove="${i}">${s.bot ? 'Remove' : 'Kick'}</button>`;
     }
-    if (!S.isHost && (!s || s.bot)) ctl = `<button class="btn xs" data-sit="${i}">Sit here</button>`;
+    if (!S.isHost && (!s || s.bot)) ctl += `<button class="btn xs" data-sit="${i}">Sit here</button>`;
     return `<div class="lobby-seat ${S.lobbySel === i ? 'sel' : ''} ${t != null ? 'team' + t : ''}" ${S.isHost ? `data-seat="${i}"` : ''}>${teamLbl}<div class="who">${who}</div>${ctl}</div>`;
   }).join('');
   $app.innerHTML = shell(g.name, `
@@ -460,9 +466,16 @@ function renderLobby() {
     lobbyOp((seats) => {
       if (seats[i]) return null;
       const name = BOT_NAMES.find((n) => !seats.some((s) => s && s.name === n)) || 'Bot';
-      seats[i] = { name, bot: true };
+      seats[i] = { name, bot: true, ...(g.perBotLevel ? { level: room.cfg?.botLevel || 'medium' } : {}) };
       return { seats };
     });
+  });
+  $app.querySelectorAll('[data-botlv]').forEach((el) => {
+    el.onclick = (e) => e.stopPropagation();
+    el.onchange = () => {
+      const i = +el.dataset.botlv, level = el.value === 'hard' ? 'hard' : 'medium';
+      lobbyOp((seats) => { if (!seats[i]?.bot) return null; seats[i] = { ...seats[i], level }; return { seats }; });
+    };
   });
   $app.querySelectorAll('[data-remove]').forEach((b) => b.onclick = (e) => {
     e.stopPropagation();
@@ -484,7 +497,7 @@ function renderLobby() {
     for (let i = 0; i < seatsNow.length; i++) {
       if (!seatsNow[i]) {
         const name = BOT_NAMES.find((nm) => !seatsNow.some((s) => s && s.name === nm)) || 'Bot';
-        seatsNow[i] = { name, bot: true };
+        seatsNow[i] = { name, bot: true, ...(g.perBotLevel ? { level: fresh.cfg?.botLevel || 'medium' } : {}) };
       }
     }
     S.mySeat = seatsNow.findIndex((s) => s && s.uid === S.uid);
@@ -500,6 +513,14 @@ function renderLobby() {
 }
 
 // ---------- game ----------
+// Finished hands for a recap: the host (or practice) has them on this device; guests read the saved copies.
+async function loadRecaps() {
+  if (S.host) return S.host.recaps();
+  if (!S.code || !S.pub?.gid) return [];
+  const n = await getNet();
+  const have = new Set(S.pub.recapHands || []);
+  return (await n.fetchRecaps(S.code, S.pub.gid)).filter((r) => have.has(r.hand));
+}
 function send(action) {
   if (S.host) return S.host.local(action);
   // fast lane straight to the host, plus the database as the backup (the host plays it only once)
@@ -517,7 +538,7 @@ function renderGame() {
     root = document.getElementById('game-root');
   }
   if (!S.pub) { root.innerHTML = '<p class="center muted">Loading game…</p>'; return; }
-  g.render(root, { pub: S.pub, priv: S.priv, mySeat: S.mySeat, send, isHost: S.isHost, seats: S.seats });
+  g.render(root, { pub: S.pub, priv: S.priv, mySeat: S.mySeat, send, isHost: S.isHost, seats: S.seats, recaps: loadRecaps });
   renderPause();
 }
 

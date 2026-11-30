@@ -11,7 +11,15 @@ export class Host {
 
   // Tell the game which seats are bots (Guandan take-backs skip over bot moves).
   syncBots() {
-    if (this.full) this.full.botSeats = this.seats.map((s) => !!s?.bot);
+    if (!this.full) return;
+    this.full.botSeats = this.seats.map((s) => !!s?.bot);
+    // each bot's own difficulty (set per seat in the lobby), falling back to the room's default
+    this.full.botLevels = this.seats.map((s) => (s?.bot ? (s.level || this.cfg?.botLevel || 'medium') : null));
+  }
+
+  // Finished hands for the recap, straight from the game on this device.
+  recaps() {
+    return (this.game.archive?.(this.full || {}) || []).map((x) => x.data);
   }
 
   names() {
@@ -35,6 +43,14 @@ export class Host {
     this.full.hostSeat = this.mySeat;
     this.syncBots();
     return this.enqueue(async () => {
+      // recaps are kept in their own table, not in the saved game state
+      if (this.net && this.game.archive && this.full.gid) {
+        try {
+          const f = this.full;
+          f.recaps = (await this.net.fetchRecaps(this.code, f.gid)).filter((r) => r.hand < f.hand || (r.hand === f.hand && (f.phase === 'done' || f.phase === 'over')));
+          this.savedRecaps = new Set(this.full.recaps.map((r) => this.full.gid + ':' + r.hand + ':' + (r.moves?.length || 0)));
+        } catch (e) { console.warn(e); }
+      }
       await this.publish({ status: 'playing' });
       if (this.net) {
         const rows = await this.net.fetchActions(this.code, this.full._lastAction || 0);
@@ -115,7 +131,7 @@ export class Host {
       this.syncBots();
     } else {
       // bookkeeping the game doesn't own (a take-back restores an old snapshot, but these must never go backwards)
-      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats, _pause: this.full._pause };
+      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats, botLevels: this.full.botLevels, _pause: this.full._pause };
       try {
         this.game.act(this.full, seat, action);
         Object.assign(this.full, keep);
@@ -192,14 +208,29 @@ export class Host {
       .filter(Boolean);
     // fast lane first (guests see the move in a few hundredths of a second), then the database save
     if (this.fast && !quiet) this.fast.sendViews(hands.filter((h) => h.seat !== this.mySeat), pub).catch((e) => console.warn(e));
+    this.saveRecaps();
     const prev = this.pendingSave;
+    const full = JSON.parse(JSON.stringify({ ...this.full, recaps: null }));
+    delete full.recaps;
     this.pendingSave = {
-      code: this.code, pub, full: JSON.parse(JSON.stringify(this.full)), hands,
+      code: this.code, pub, full, hands,
       seats: seats || prev?.seats ? this.seats : null,
       status: status ?? prev?.status ?? null,
       clear: clear || !!prev?.clear,
     };
     if (!this.saving) this.saveLoop();
+  }
+
+  // Save each newly finished hand's recap once, so guests can replay it.
+  saveRecaps() {
+    if (!this.net || !this.game.archive || !this.full?.gid) return;
+    const done = (this.savedRecaps ||= new Set());
+    for (const x of this.game.archive(this.full)) {
+      const key = this.full.gid + ':' + x.hand + ':' + (x.data.moves?.length || 0); // a take-back that reopens a hand changes this
+      if (done.has(key)) continue;
+      done.add(key);
+      this.net.saveRecap(this.code, this.full.gid, x.hand, x.data).catch((e) => { done.delete(key); console.warn('recap save', e); });
+    }
   }
 
   async saveLoop() {

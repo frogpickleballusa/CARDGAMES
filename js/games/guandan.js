@@ -2,6 +2,7 @@
 // (copied unchanged into ./guandan/) into Card Night's room/host system.
 import './guandan/engine.js';
 import './guandan/bot.js';
+import './guandan/recap.js';
 import { render } from './guandan-ui.js';
 
 const GD = globalThis.GD;
@@ -12,14 +13,16 @@ const TEAM_NAMES = ['Team Yolk', 'Team Robin'];
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
 const fail = (err) => { if (err) throw new Error(err); };
-// snapshot without the previous snapshot or a pending request
-const strip = (f) => { const c = clone({ ...f, prev: null }); delete c.prev; delete c.undoReq; return c; };
+// snapshot without the previous snapshot, a pending request or the finished-hand recaps
+const strip = (f) => { const c = clone({ ...f, prev: null, recaps: null }); delete c.prev; delete c.undoReq; delete c.recaps; return c; };
 // put the table back the way it was before the last move, keeping who hosts and how far the action log got
 function restore(f, seat) {
   const prev = f.prev;
-  const keep = { hostSeat: f.hostSeat, botSeats: f.botSeats, _lastAction: f._lastAction, k: f.lastEvent?.k || 0 };
+  const keep = { hostSeat: f.hostSeat, botSeats: f.botSeats, botLevels: f.botLevels, gid: f.gid, _lastAction: f._lastAction, k: f.lastEvent?.k || 0, recaps: f.recaps || [] };
   for (const key of Object.keys(f)) delete f[key];
-  Object.assign(f, prev, { hostSeat: keep.hostSeat, botSeats: keep.botSeats, _lastAction: keep._lastAction });
+  Object.assign(f, prev, { hostSeat: keep.hostSeat, botSeats: keep.botSeats, botLevels: keep.botLevels, gid: keep.gid, _lastAction: keep._lastAction });
+  // recaps of hands that the take-back reopens are dropped
+  f.recaps = keep.recaps.filter((r) => r.hand < f.hand);
   f.lastEvent = { t: 'undo', seat, k: keep.k + 1 };
   f.turnAt = Date.now();
 }
@@ -40,7 +43,7 @@ const game = {
     { key: 'lv1', label: 'Team Robin starts on', options: RANKS.map((r) => [r, RK(r)]) },
     { key: 'decl', label: 'First hand is played at', options: [[0, 'Team Yolk’s level'], [1, 'Team Robin’s level']] },
     { key: 'timer', label: 'Turn timer', options: [[20, '20 seconds'], [0, 'Off'], [10, '10 seconds'], [15, '15 seconds'], [30, '30 seconds'], [45, '45 seconds'], [60, '60 seconds']] },
-    { key: 'botLevel', label: 'Bots', options: [['medium', 'Medium'], ['hard', 'Hard (plays for its team)']] },
+    { key: 'botLevel', label: 'New bots start as', options: [['medium', 'Medium'], ['hard', 'Hard (plays for its team)']] },
   ],
   defaultCfg: () => ({ lv0: 2, lv1: 2, decl: 0, botLevel: 'medium', timer: 20 }),
   rulesHTML: `
@@ -50,7 +53,9 @@ const game = {
     <p><b>What you can play:</b> single, pair, triple, full house (3+2), straight (5 in a row), tube (3 pairs in a row), plate (2 triples in a row). Follow the same shape with a higher one, or pass. A–2–3–4–5 counts as a straight.</p>
     <p><b>Bombs</b> beat everything else: 4+ of a kind (more cards beat fewer), a straight flush beats a 5-card bomb, and the <b>joker bomb</b> (every joker in play) beats all.</p>
     <p><b>Tribute:</b> after the first hand, the losing team's last finishers give their highest card to the winners, who give back a card of 10 or lower (not a joker or a card of the level being played, e.g. no 3s when playing 3s). There's no tribute if the payers hold all the big jokers.</p>
-    <p><b>Take-backs:</b> right after your own move you can ask to take it back. The host can undo their own move straight away; anyone else's request waits for the host to approve or deny it.</p>
+    <p><b>Take-backs:</b> right after your own move you can ask to take it back, even after bots have played since (their moves are undone too). The host can undo their own move straight away; anyone else's request waits for the host to approve or deny it.</p>
+    <p><b>End of a hand:</b> the last play and everyone's leftover cards stay on show until the host deals the next hand. <b>Recap</b> replays any hand of the game with every hand face-up, for everyone.</p>
+    <p><b>Pause:</b> anyone can pause the game for everyone (⏸ at the top); timers and bots wait until someone resumes.</p>
     <p><b>Turn timer</b> (if on): when your time runs out you pass automatically, or if you were leading, the lead moves to the next player. There's no timer on the very first play of the game; every other turn is timed, including leading a new trick or a new hand.</p>
     <p>Swipe sideways across your cards to flip them face down (swipe again to show them).</p>
     <p class="muted sm">Rules engine from the Guandan Table site.</p>`,
@@ -60,6 +65,7 @@ const game = {
     const uids = Array.from({ length: n }, (_, i) => 'seat' + i);
     const f = GD.newGame(names, uids, [cfg.lv0, cfg.lv1], cfg.decl, cfg.timer);
     f.botLevel = cfg.botLevel;
+    f.gid = Date.now(); // tells this game's recaps apart from an earlier game in the same room
     f.turnAt = Date.now();
     return f;
   },
@@ -122,6 +128,7 @@ const game = {
     }
     if (a.type === 'next') {
       if (f.phase !== 'done') throw new Error('Not ready for the next hand.');
+      if (seat !== f.hostSeat) throw new Error('Only the host can deal the next hand.');
       if (f.undoReq) throw new Error('Paused while the host decides on a take-back.');
       GD.nextHand(f);
       delete f.prev;
@@ -162,7 +169,7 @@ const game = {
       return null;
     }
     // Same choice the Guandan Table bot makes, with its safety net.
-    const ids = BOT.decide(f, seat, f.botLevel || 'medium');
+    const ids = BOT.decide(f, seat, (f.botLevels || [])[seat] || f.botLevel || 'medium');
     if (ids && GD.choose(ids, f.L, f.last ? f.last.c : null, f.n)) return { type: 'play', ids };
     if (f.last) return { type: 'pass' };
     return { type: 'play', ids: [GD.sortHand(f.hands[seat], f.L).pop()] };
@@ -173,6 +180,8 @@ const game = {
     p.counts = Array.from({ length: f.n }, (_, i) => f.hands[i].length);
     delete p.hands;
     delete p.prev;
+    delete p.rec; delete p.recaps; delete p._why;
+    p.recapHands = (f.recaps || []).map((r) => r.hand);
     p.canUndo = f.prev ? f.prevSeat : null; // which seat may ask to take back the last move
     p.tribute = (f.tribute || []).map((t) => {
       if (typeof t !== 'object') return t;
@@ -190,6 +199,9 @@ const game = {
     return v;
   },
   render,
+  // finished hands, for the recap (saved by the host so everyone can replay them)
+  archive: (f) => (f.recaps || []).map((r) => ({ hand: r.hand, data: r })),
+  perBotLevel: true,
 };
 export default game;
 export { GD, RK, TEAM_NAMES };
