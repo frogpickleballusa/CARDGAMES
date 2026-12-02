@@ -44,6 +44,7 @@ const game = {
     { key: 'decl', label: 'First hand is played at', options: [[0, 'Team Yolk’s level'], [1, 'Team Robin’s level']] },
     { key: 'timer', label: 'Turn timer', options: [[20, '20 seconds'], [0, 'Off'], [10, '10 seconds'], [15, '15 seconds'], [30, '30 seconds'], [45, '45 seconds'], [60, '60 seconds']] },
     { key: 'deal', label: 'Deal', options: [['balanced', 'Balanced (teams get similar bombs)'], ['random', 'Fully random']] },
+    { key: 'trib', label: 'Tribute', options: [['on', 'On'], ['off', 'Off (no tribute between hands)']] },
     { key: 'botLevel', label: 'New bots start as', options: [['medium', 'Medium'], ['hard', 'Hard (plays for its team)'], ['expert', 'Expert (plans the whole hand)']] },
   ],
   defaultCfg: () => ({ lv0: 2, lv1: 2, decl: 0, botLevel: 'medium', timer: 20 }),
@@ -53,7 +54,7 @@ const game = {
     <p><b>The level card:</b> each hand is played at the winning team's level (e.g. 7s). That rank is the highest normal card (above A, below jokers), and the <b>heart of that rank is wild</b>. It can stand in for any card except a joker.</p>
     <p><b>What you can play:</b> single, pair, triple, full house (3+2), straight (5 in a row), tube (3 pairs in a row), plate (2 triples in a row). Follow the same shape with a higher one, or pass. A–2–3–4–5 counts as a straight. Jokers pair or make a triple only with the same kind (small with small, big with big); a triple of same-kind jokers can be the triple of a full house, and ranks above any other full house.</p>
     <p><b>Bombs</b> beat everything else: 4+ of a kind (more cards beat fewer), a straight flush beats a 5-card bomb, and the <b>joker bomb</b> (every joker in play) beats all.</p>
-    <p><b>Tribute:</b> after the first hand, the losing team's last finishers give their highest card to the winners, who give back a card of 10 or lower (not a joker or a card of the level being played, e.g. no 3s when playing 3s). There's no tribute if the payers hold all the big jokers.</p>
+    <p><b>Tribute:</b> after the first hand, the losing team's last finishers give their highest card to the winners, who give back a card of 10 or lower (not a joker or a card of the level being played, e.g. no 3s when playing 3s). There's no tribute if the payers hold all the big jokers. The host can turn tribute off (in the setup, or between hands); then the first player out last hand simply leads the next one.</p>
     <p><b>Take-backs:</b> right after your own move you can ask to take it back, even after bots have played since (their moves are undone too). The host can undo their own move straight away; anyone else's request waits for the host to approve or deny it.</p>
     <p><b>Deal:</b> <i>Balanced</i> (the default) shuffles normally but throws out lopsided deals, so both teams start with a similar number of bombs, wild hearts and jokers. <i>Fully random</i> deals exactly as it comes.</p>
     <p><b>End of a hand:</b> the last play and everyone's leftover cards stay on show until the host deals the next hand. <b>Recap</b> replays any hand of the game with every hand face-up, for everyone.</p>
@@ -65,7 +66,7 @@ const game = {
   init(cfg, n, names) {
     cfg = { ...game.defaultCfg(), ...cfg };
     const uids = Array.from({ length: n }, (_, i) => 'seat' + i);
-    const f = GD.newGame(names, uids, [cfg.lv0, cfg.lv1], cfg.decl, cfg.timer, cfg.deal);
+    const f = GD.newGame(names, uids, [cfg.lv0, cfg.lv1], cfg.decl, cfg.timer, cfg.deal, cfg.trib);
     f.botLevel = cfg.botLevel;
     f.gid = Date.now(); // tells this game's recaps apart from an earlier game in the same room
     f.turnAt = Date.now();
@@ -126,6 +127,12 @@ const game = {
       const who = f.undoReq?.seat;
       delete f.undoReq;
       bump({ t: 'denyUndo', seat: who });
+      return;
+    }
+    if (a.type === 'setTrib') {
+      if (seat !== f.hostSeat) throw new Error('Only the host can change tribute.');
+      f.trib = a.trib === 'off' ? 'off' : 'on';
+      bump({ t: 'setTrib' });
       return;
     }
     if (a.type === 'next') {

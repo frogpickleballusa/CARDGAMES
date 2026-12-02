@@ -364,7 +364,7 @@ export function render(root, ctx) {
       <ol class="finish">${rows}</ol>
       ${left ? `<div class="gd-lefts"><h4>Cards left</h4>${left}</div>` : ''}
       ${over ? (isHost ? '<button class="btn primary" data-act="restart">Play again</button>' : `<p class="muted center">Waiting for ${hostName} (host) to start a new game.</p>`)
-        : (me === hostSeat ? '<button class="btn primary" data-act="next">Deal next hand</button>' : `<p class="muted center">Waiting for ${hostName} (host) to deal the next hand.</p>`)}
+        : (me === hostSeat ? `<button class="btn primary" data-act="next">Deal next hand</button><div class="row center-row"><button class="btn ghost" data-act="trib">Tribute next hand: ${pub.trib === 'off' ? 'Off' : 'On'}</button></div>` : `<p class="muted center">Waiting for ${hostName} (host) to deal the next hand.</p>`)}
       <div class="row center-row"><button class="btn" data-act="recap">🎞 Recap</button><button class="btn ghost" data-peek="1">👀 See the table</button></div>
     </div></div>`;
   }
@@ -437,6 +437,7 @@ export function render(root, ctx) {
     }
     else if (a === 'sort') { ui.bySuit = !ui.bySuit; render(root, ui.ctx); }
     else if (a === 'next') send({ type: 'next' });
+    else if (a === 'trib') send({ type: 'setTrib', trib: P.trib === 'off' ? 'on' : 'off' });
     else if (a === 'restart') send({ type: 'restart' });
   };
 }
