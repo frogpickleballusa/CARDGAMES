@@ -33,6 +33,7 @@ const friendly = (e) => {
   if (m.includes('not_enough_coins')) return 'Not enough coins yet — play a game to earn more!';
   if (m.includes('all_owned')) return 'You already own every skin! 🎉';
   if (m.includes('not_owned')) return 'You don’t own that skin yet.';
+  if (m.includes('sign_in_required')) return 'Sign in with your email first (🪙 button on the home screen).';
   return m;
 };
 const check = (r) => {

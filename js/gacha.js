@@ -100,6 +100,7 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
   if (!W.spinning) W.segs = segmentsFor(owned);
   const allOwned = SKINS.every((s) => s.free || owned.includes(s.id));
   const acct = S.account || { anon: true };
+  if (acct.anon) return renderSignIn($app, { shell, bindNav, getNet, toast });
   const canSpin = w.coins >= SPIN_COST && !allOwned && !W.spinning;
   const coll = SKINS.map((s) => {
     const have = s.free || owned.includes(s.id);
@@ -240,4 +241,31 @@ function showReveal(id, { S, getNet, toast, rerender, onWallet, $app, again }) {
   };
   const ag = host.querySelector('[data-ragain]');
   if (ag) ag.onclick = () => { W.reveal = null; host.innerHTML = ''; again(); };
+}
+
+// Not signed in: coins and the wheel are locked until you add your email.
+function renderSignIn($app, { shell, bindNav, getNet, toast }) {
+  const preview = SKINS.filter((x) => !x.free).slice(0, 4).map((x) => miniDeck(x.id)).join('');
+  $app.innerHTML = shell('🎡 Prize Wheel', `
+    <div class="gw gw-signin">
+      <div class="gw-lockhero">🔒🪙</div>
+      <h2>Sign in to collect coins</h2>
+      <p class="muted">Earn coins by playing, then spin the prize wheel for new card decks. Coins and decks are saved to your email, so you can use them on any device.</p>
+      <div class="gw-previews">${preview}</div>
+      <div class="join-box"><input id="gwEmail" type="email" placeholder="you@email.com" autocomplete="email"><button class="btn primary" id="gwEmailBtn">Send link</button></div>
+      <p class="muted sm">We'll email you a sign-in link. Open it on this device to finish signing in.</p>
+    </div>`, { back: true });
+  bindNav();
+  const em = document.getElementById('gwEmailBtn');
+  em.onclick = async () => {
+    const email = document.getElementById('gwEmail').value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return toast('Enter your email address');
+    em.disabled = true;
+    try {
+      const n = await getNet();
+      await n.signInEmail(email);
+      toast('📧 Check your email and tap the link to sign in.', 6000);
+      em.textContent = 'Link sent ✓';
+    } catch (e) { toast(e.message); em.disabled = false; }
+  };
 }

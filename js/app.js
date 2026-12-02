@@ -106,8 +106,14 @@ function renderOverlays() {
 }
 
 // ---------- coins & skins ----------
-function mySkin() { return S.wallet?.equipped || localStorage.getItem('cg-skin') || 'classic'; }
+// Coins and deck skins are only for players signed in with their email.
+const signedIn = () => S.account && !S.account.anon;
+function mySkin() {
+  if (S.account?.anon) return 'classic';
+  return S.wallet?.equipped || localStorage.getItem('cg-skin') || 'classic';
+}
 function coinPill() {
+  if (S.account?.anon) return '<button class="coin-pill" data-nav="prize" title="Sign in to collect coins">🪙 Sign in</button>';
   return `<button class="coin-pill" data-nav="prize" title="Prize wheel">🪙 <span id="coinN">${S.wallet ? S.wallet.coins : '…'}</span></button>`;
 }
 function onWallet(w, quiet = false) {
@@ -118,9 +124,10 @@ function onWallet(w, quiet = false) {
 async function loadWallet() {
   try {
     const n = await getNet();
-    const w = await n.wallet();
+    await n.ensureAuth();
     S.account = n.account();
-    onWallet(w);
+    if (S.account.anon) { S.wallet = null; localStorage.removeItem('cg-skin'); rerender(); return; }
+    onWallet(await n.wallet());
   } catch (e) { /* offline: coins show next time */ }
 }
 // When a game finishes, collect coins once (the server works out the amount from the final standings).
@@ -131,6 +138,10 @@ async function checkCoins(tries = 0) {
   const key = `${S.code || 'practice'}:${p._gid}`;
   if (claimed.has(key)) return;
   claimed.add(key);
+  if (!signedIn()) {
+    if (S.account) toast('🪙 Sign in with your email (the 🪙 button on the home screen) to earn coins for your games!', 5000);
+    return;
+  }
   try {
     const n = await getNet();
     const r = S.mode === 'online' ? await n.claim(S.code) : await n.claimPractice(p._standings[S.mySeat] || 2);
