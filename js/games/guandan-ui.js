@@ -67,14 +67,14 @@ function detect(pub, priv, me) {
   const ev = pub.lastEvent;
   if (P && ev && ev.k !== P.evK) {
     if (ev.t === 'play') {
-      ui.queue.push({ t: 'play', seat: ev.seat, ids: ev.ids });
-      if (ev.c && ev.c.p) { ui.queue.push({ t: 'bomb', kb: ev.c.t === 'kb' }); mark('shake'); }
+      ui.queue.push({ t: 'play', seat: ev.seat, ids: ev.ids, ct: ev.c?.t, n: ev.c?.n || 0 });
+      if (ev.c && ev.c.p) ui.queue.push({ t: 'bomb', kb: ev.c.t === 'kb' });
     }
     if (ev.t === 'pass') ui.queue.push({ t: 'pass', seat: ev.seat });
     if (ev.t === 'timeout') ui.queue.push({ t: 'say', seat: ev.seat, text: '⏰ time’s up!' });
     if (ev.t === 'undo') ui.queue.push({ t: 'say', seat: ev.seat, text: '↩ take-back!' });
     if (ev.t === 'askUndo') ui.queue.push({ t: 'say', seat: ev.seat, text: '↩ asks to take back' });
-    if (ev.t === 'deal') mark('deal');
+    if (ev.t === 'deal') ui.dealPending = true;
   }
   if (P) {
     // players hatch when they go out; no pop-ups for the leftover places filled in at the end of the hand
@@ -84,7 +84,7 @@ function detect(pub, priv, me) {
     if (pub.levels[0] !== P.levels[0]) { ui.lvFrom0 = P.levels[0]; mark('lv0'); }
     if (pub.levels[1] !== P.levels[1]) { ui.lvFrom1 = P.levels[1]; mark('lv1'); }
     if (pub.phase === 'play' && pub.turn === me && (P.turn !== me || P.phase !== 'play')) mark('myturn');
-  } else if (priv?.hand?.length >= 27) mark('deal');
+  } else if (priv?.hand?.length && !pub.log?.length && !pub.last && !(pub.out || []).length) ui.dealPending = true;
   if (ui.handNo !== pub.hand) { ui.handNo = pub.hand; ui.sel = new Set(); ui.prePass = false; ui.prePlay = null; ui.msg = ''; }
   ui.prev = { evK: ev?.k, out: (pub.out || []).slice(), phase: pub.phase, levels: pub.levels.slice(), turn: pub.turn };
 }
@@ -97,10 +97,7 @@ function runQueue(root, me) {
   q.forEach((e, i) => {
     const later = (fn, ms = 0) => setTimeout(fn, ms + i * 60);
     if (e.t === 'play') {
-      const from = e.seat === me && ui.rects[e.ids[0]] ? ui.rects[e.ids[0]] : seatEl(e.seat);
-      const L = ui.L;
-      const html = `<div class="fly-gfan">${e.ids.slice(0, 8).map((id) => card(id, L, { cls: 'sm' })).join('')}</div>`;
-      later(() => flyBetween(from, nest, html, { duration: 600, arc: -40 }));
+      animatePlay(root, e, me, seatEl(e.seat));
     } else if (e.t === 'bomb') {
       later(() => popAt(nest, `<div class="crack ${e.kb ? 'kb' : ''}">${CRACKED}<b>${e.kb ? 'KABOOM!' : 'CRACK!'}</b></div>`, {
         duration: 1500,
@@ -120,6 +117,129 @@ function runQueue(root, me) {
       later(() => popAt(seatEl(e.seat), `<span class="hatch-pop">🐣 ${PLACE[e.place]}!</span>`, { duration: 1800, offsetY: -36 }), 500);
     }
   });
+}
+
+// ---- Card animations, ported from the original Guandan Table site ----
+// The cards that land in the nest fly there from where they were: your own cards from their exact
+// spot in your hand, everyone else's from their seat. Each kind of play moves differently.
+function animatePlay(root, e, me, seatEl) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const want = new Set(e.ids);
+  const cards = [...root.querySelectorAll('.nest-cards .gcard')].filter((el) => want.has(el.dataset.id));
+  if (!cards.length) return;
+  const center = (r) => [r.left + r.width / 2, r.top + Math.min(r.height / 2, 60)];
+  const fallback = seatEl ? center(seatEl.getBoundingClientRect()) : null;
+  const mineNow = e.seat === me && cards.some((el) => ui.rects?.[el.dataset.id]);
+  const originOf = (el) => (mineNow && ui.rects[el.dataset.id] ? center(ui.rects[el.dataset.id]) : fallback);
+  const o0 = mineNow ? 1 : 0.5; // your own cards stay solid as they leave your hand
+  const t = e.ct, k = cards.length, midI = (k - 1) / 2;
+  const isBomb = t === 'bomb' || t === 'sf' || t === 'kb';
+  cards.forEach((el, i) => {
+    const o = originOf(el);
+    if (!o) return;
+    const r = el.getBoundingClientRect();
+    const dx = o[0] - (r.left + r.width / 2), dy = o[1] - (r.top + r.height / 2);
+    let frames, opt;
+    if (isBomb) { // slam down: lift out of the hand, rise, then smash onto the table
+      frames = [
+        { transform: `translate(${dx}px,${dy}px) scale(1)`, opacity: 1, easing: 'cubic-bezier(.2,.7,.3,1)' },
+        { transform: `translate(${dx * 0.25}px,${dy * 0.25 - 120}px) scale(1.8)`, opacity: 1, offset: 0.5, easing: 'cubic-bezier(.6,0,.9,.4)' },
+        { transform: 'translate(0,0) scale(.9)', opacity: 1, offset: 0.82 },
+        { transform: 'translate(0,0) scale(1.04)', offset: 0.91 },
+        { transform: 'translate(0,0) scale(1)', opacity: 1 }];
+      opt = { duration: 560, delay: i * 30 };
+    } else if (t === 'tube' || t === 'plate') { // ribbon: cards follow one another along an arc
+      const lift = -70 - Math.abs(dx) * 0.15;
+      frames = [
+        { transform: `translate(${dx}px,${dy}px) rotate(0) scale(${mineNow ? 1 : 0.8})`, opacity: o0 },
+        { transform: `translate(${dx * 0.55}px,${dy * 0.55 + lift}px) rotate(${(i - midI) * -6}deg) scale(1.08)`, opacity: 1, offset: 0.45 },
+        { transform: `translate(${dx * 0.12}px,${lift * 0.35}px) rotate(${(i - midI) * 3}deg) scale(1.04)`, offset: 0.78 },
+        { transform: 'translate(0,0) rotate(0) scale(1)', opacity: 1 }];
+      opt = { duration: 720, delay: i * 55, easing: 'cubic-bezier(.45,.05,.25,1)' };
+    } else if (t === 'fh' || t === 'st') { // toss and spin
+      const spin = (i % 2 ? 1 : -1) * (220 + i * 25);
+      frames = [
+        { transform: `translate(${dx}px,${dy}px) rotate(${mineNow ? 0 : spin}deg) scale(${mineNow ? 1 : 0.7})`, opacity: o0 },
+        { transform: `translate(${dx * 0.45}px,${dy * 0.45 - 24}px) rotate(${mineNow ? -spin * 0.7 : spin * 0.4}deg) scale(1)`, opacity: 1, offset: 0.4 },
+        { transform: `translate(${(i - midI) * 4}px,4px) rotate(${i % 2 ? 7 : -7}deg) scale(1.02)`, opacity: 1, offset: 0.8 },
+        { transform: 'translate(0,0) rotate(0) scale(1)', opacity: 1 }];
+      opt = { duration: 520, delay: i * 45, easing: 'cubic-bezier(.15,.7,.3,1)' };
+    } else { // fly to the middle
+      frames = [
+        { transform: `translate(${dx}px,${dy}px) scale(${mineNow ? 1 : 0.8})`, opacity: o0 },
+        { transform: 'translate(0,-8px) scale(1.06)', opacity: 1, offset: 0.75 },
+        { transform: 'translate(0,0) scale(1)', opacity: 1 }];
+      opt = { duration: 320, delay: i * 30, easing: 'cubic-bezier(.2,.8,.3,1)' };
+    }
+    el.animate(frames, { ...opt, fill: 'backwards' });
+  });
+  ui.rects = {};
+  if (isBomb) { // bombs: the table shakes and flashes gold, harder for bigger bombs
+    const hit = t === 'kb' ? 2.2 : Math.min(2, 0.8 + ((e.n || 4) - 4) * 0.15);
+    const land = 460 + (k - 1) * 30;
+    const table = root.querySelector('.gd-table');
+    const nest = root.querySelector('.nest');
+    if (nest) {
+      const f = document.createElement('div');
+      f.className = 'gd-flash';
+      nest.appendChild(f);
+      f.animate([{ opacity: 0 }, { opacity: Math.min(1, 0.5 + hit * 0.2) }, { opacity: 0 }], { duration: 500, delay: land, easing: 'ease-out' }).onfinish = () => f.remove();
+    }
+    const a = 5 * hit;
+    table?.animate([{ transform: 'translate(0,0)' }, { transform: `translate(${-a}px,${a * 0.4}px)` }, { transform: `translate(${a}px,${-a * 0.4}px)` },
+      { transform: `translate(${-a * 0.6}px,0)` }, { transform: `translate(${a * 0.3}px,0)` }, { transform: 'translate(0,0)' }], { duration: 360, delay: land });
+  }
+}
+
+// The deal: card backs fly from the nest to every seat, round by round, and your cards appear
+// in your hand one by one as their back lands on them.
+function playDeal(root, pub, me) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const nest = root.querySelector('.nest'), hand = root.querySelector('.gd-hand');
+  if (!nest || !hand) return;
+  const nr = nest.getBoundingClientRect();
+  const cx = nr.left + nr.width / 2, cy = nr.top + nr.height / 2;
+  const n = pub.n, per = Math.max(...(pub.counts || [27]));
+  const centerOf = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const mine = [...hand.querySelectorAll('.gcard')];
+  const handSpots = mine.map((el) => ({ id: el.dataset.id, at: centerOf(el) }));
+  const seatSpots = Array.from({ length: n }, (_, s) => { const el = root.querySelector(`[data-seat="${s}"]`); return el ? centerOf(el) : null; });
+  hand.classList.add('gd-dealing');
+  const fxl = document.createElement('div');
+  fxl.className = 'gd-dealfx';
+  document.body.appendChild(fxl);
+  const deck = [];
+  for (let k = 0; k < 5; k++) { const d = document.createElement('div'); d.className = 'gd-bk'; d.style.transform = `translate(${cx - 16 - k}px,${cy - 23 - k * 1.5}px)`; fxl.appendChild(d); deck.push(d); }
+  const total = n * per, step = Math.min(9, 900 / total), fly = 260;
+  let k = 0;
+  for (let round = 0; round < per; round++) {
+    for (let j = 1; j <= n; j++) {
+      const seat = ((pub.turn ?? 0) + j) % n;
+      const delay = 120 + k * step;
+      k++;
+      let target, spot = null;
+      if (seat === me) { spot = handSpots[round]; if (!spot) continue; target = spot.at; }
+      else { target = seatSpots[seat]; if (!target) continue; }
+      const b = document.createElement('div');
+      b.className = 'gd-bk';
+      b.style.opacity = '0';
+      fxl.appendChild(b);
+      const an = b.animate([
+        { transform: `translate(${cx - 16}px,${cy - 23}px) rotate(0deg) scale(1)`, opacity: 1 },
+        { transform: `translate(${target[0] - 16}px,${target[1] - 23}px) rotate(${seat === me ? 0 : 200}deg) scale(${seat === me ? 1.2 : 0.6})`, opacity: seat === me ? 1 : 0.2 },
+      ], { duration: fly, delay, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' });
+      an.onfinish = () => {
+        b.remove();
+        if (spot) root.querySelector(`.gd-hand .gcard[data-id="${spot.id}"]`)?.classList.add('landed');
+      };
+    }
+  }
+  setTimeout(() => deck.forEach((d) => d.animate([{ opacity: 1 }, { opacity: 0, transform: d.style.transform + ' scale(.6)' }], { duration: 200, fill: 'forwards' })), 120 + k * step);
+  setTimeout(() => {
+    fxl.remove();
+    root.querySelector('.gd-hand')?.classList.remove('gd-dealing');
+    root.querySelectorAll('.gd-hand .gcard.landed').forEach((el) => el.classList.remove('landed'));
+  }, 120 + k * step + fly + 250);
 }
 
 function levelTrack(pub, t) {
@@ -238,7 +358,7 @@ export function render(root, ctx) {
 
   // ---------- nest ----------
   let nestIn = '';
-  const shake = fx('shake', 'a-shake', 600, 450);
+  const shake = { c: '', s: '' };
   const lastPlay = pub.log && pub.log.length ? pub.log[pub.log.length - 1] : null;
   if (pub.phase === 'return') nestIn = '<div class="nest-who">🎁 Tribute time</div><div class="nest-sub">best card to the winners,<br>one card back</div>';
   else if (playing && pub.last) {
@@ -338,7 +458,7 @@ export function render(root, ctx) {
   let idx = 0;
   const cardIn = (id, extra = '') => {
     const i = idx++;
-    const d = dealing ? fx('deal', 'a-deal', 450, Math.min(i * 35, 900)) : { c: '', s: '' };
+    const d = { c: '', s: '' };
     let cls = '';
     if (pub.phase === 'return') cls = optMatch(id) || (retOK && retOK.has(id)) ? 'opt' : 'dim';
     return `<div class="gh-slot ${extra} ${d.c}" style="${d.s}">${card(id, L, { cls })}</div>`;
@@ -379,6 +499,10 @@ export function render(root, ctx) {
   }
   setPart($('.gd-modal-host'), modal);
   runQueue(root, me);
+  if (ui.dealPending && priv?.hand?.length && (pub.phase === 'play' || pub.phase === 'return')) {
+    ui.dealPending = false;
+    if (!pub.log?.length && !pub.last) requestAnimationFrame(() => playDeal(root, pub, me));
+  }
   applyHandHide(root, 'guandan', '.gd-hand', '.gcard');
   tickCountdown(root);
 

@@ -1345,3 +1345,13 @@ body[data-game="napoleon"] .top { background: rgba(11,17,38,.92); border-bottom:
 .gw-reveal { background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--rc) 40%, #0b1020), #070a16 70%); }
 .gw-rlabel { margin-bottom: 18px; }
 .gw-deck.big { margin: 8px 0 6px; }
+
+/* Guandan: deal and bomb effects (ported from the original Guandan Table) */
+.gd-dealfx { position: fixed; inset: 0; pointer-events: none; z-index: 80; }
+.gd-bk { position: absolute; left: 0; top: 0; width: 32px; height: 46px; border-radius: 6px;
+  background: radial-gradient(circle at 30% 30%, #f4b942 0 2px, transparent 3px) 0 0 / 10px 10px, radial-gradient(circle at 70% 70%, #e9b949 0 1.5px, transparent 2.5px) 0 0 / 9px 9px, #fff3c4;
+  box-shadow: inset 0 0 0 2px #e9b949, 0 2px 4px rgba(122,82,40,.35); }
+[data-skin]:not([data-skin="classic"]) .gd-bk { background: var(--sk-back); box-shadow: inset 0 0 0 2px var(--sk-edge), 0 2px 4px rgba(0,0,0,.35); }
+.gd-hand.gd-dealing .gcard:not(.landed) { visibility: hidden; }
+.gd-flash { position: absolute; inset: 0; border-radius: 50%; pointer-events: none; opacity: 0;
+  background: radial-gradient(circle, rgba(255,236,160,.95), rgba(255,201,60,.55) 45%, transparent 72%); }
