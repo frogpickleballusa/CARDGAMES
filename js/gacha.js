@@ -43,7 +43,14 @@ export function oddsFor(owned) {
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 export const SPIN_COST = 100;
 
-const W = { spinning: false, rot: 0, segs: [], reveal: null };
+const W = { spinning: false, reveal: null };
+
+// A real European roulette wheel: 37 numbered pockets. Deck options only appear for a moment
+// at the end of the spin, as the pockets flicker past the ball.
+const ORDER = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
+const REDS = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
+const NP = ORDER.length, STEP = 360 / NP;
+const R = { rim: 148, track: 140, pocketOut: 122, pocketIn: 96, cone: 92, ball: 109 };
 
 function sector(cx, cy, r1, r2, a0, a1) {
   const p = (r, a) => [cx + r * Math.sin(a), cy - r * Math.cos(a)];
@@ -52,40 +59,52 @@ function sector(cx, cy, r1, r2, a0, a1) {
   return `M${x1} ${y1} A${r2} ${r2} 0 ${big} 1 ${x2} ${y2} L${x3} ${y3} A${r1} ${r1} 0 ${big} 0 ${x4} ${y4}Z`;
 }
 
-// The wheel's segments: every skin you don't own yet, repeated so the wheel always looks full.
-function segmentsFor(owned) {
-  let left = SKINS.filter((s) => !s.free && !owned.includes(s.id));
-  if (!left.length) left = SKINS.filter((s) => !s.free);
-  const segs = [];
-  while (segs.length < 12) segs.push(...left);
-  return segs.slice(0, Math.max(12, left.length));
-}
-
-function wheelSVG(segs) {
-  const n = segs.length, step = (Math.PI * 2) / n;
-  const skins = segs.map((s, i) => {
-    const a0 = i * step, a1 = a0 + step, mid = (a0 + a1) / 2;
-    const tx = 150 + 88 * Math.sin(mid), ty = 150 - 88 * Math.cos(mid);
-    return `<path d="${sector(150, 150, 58, 116, a0, a1)}" fill="${s.color}" stroke="#3a2412" stroke-width="1.2"/>
-      <path d="${sector(150, 150, 108, 116, a0, a1)}" fill="${RARITY[s.rarity].color}" opacity=".95"/>
-      <text x="${tx}" y="${ty}" font-size="${n > 16 ? 15 : 19}" text-anchor="middle" dominant-baseline="central" transform="rotate(${(mid * 180) / Math.PI} ${tx} ${ty})">${s.emoji}</text>`;
+// opts: optional deck for each pocket (shown only during the cutscene's last moment)
+function rouletteSVG(opts = null, uid = 'a') {
+  const rad = (d) => (d * Math.PI) / 180;
+  const pockets = ORDER.map((num, i) => {
+    const a0 = rad(i * STEP), a1 = rad((i + 1) * STEP), mid = (a0 + a1) / 2;
+    const fill = num === 0 ? '#14894a' : REDS.has(num) ? '#c3161c' : '#151515';
+    const tx = 150 + 113 * Math.sin(mid), ty = 150 - 113 * Math.cos(mid);
+    const ox = 150 + 104 * Math.sin(mid), oy = 150 - 104 * Math.cos(mid);
+    const rot = (mid * 180) / Math.PI;
+    const o = opts?.[i];
+    return `<g class="rw-pocket" data-p="${i}">
+      <path d="${sector(150, 150, R.pocketIn, R.pocketOut, a0, a1)}" fill="${fill}" stroke="#e8c15a" stroke-width=".9"/>
+      <text class="rw-num" x="${tx}" y="${ty}" transform="rotate(${rot} ${tx} ${ty})">${num}</text>
+      ${o ? `<g class="rw-opt"><path d="${sector(150, 150, R.pocketIn, R.pocketOut, a0, a1)}" fill="${o.color}" stroke="${RARITY[o.rarity].color}" stroke-width="1.6"/>
+        <text x="${ox}" y="${oy}" font-size="10" text-anchor="middle" dominant-baseline="central" transform="rotate(${rot} ${ox} ${oy})">${o.emoji}</text></g>` : ''}
+    </g>`;
   }).join('');
-  // the casino pocket ring: red and black, one green
-  const P = 37, ps = (Math.PI * 2) / P;
-  const pockets = Array.from({ length: P }, (_, i) => `<path d="${sector(150, 150, 118, 136, i * ps, (i + 1) * ps)}" fill="${i === 0 ? '#1f9d55' : i % 2 ? '#c0262d' : '#1b1b1b'}" stroke="#d9b45a" stroke-width=".8"/>`).join('');
-  return `<svg class="gw-svg" viewBox="0 0 300 300" aria-hidden="true">
+  const frets = Array.from({ length: NP }, (_, i) => {
+    const a = rad(i * STEP);
+    return `<line x1="${150 + R.pocketIn * Math.sin(a)}" y1="${150 - R.pocketIn * Math.cos(a)}" x2="${150 + R.pocketOut * Math.sin(a)}" y2="${150 - R.pocketOut * Math.cos(a)}" stroke="#ffe7a0" stroke-width="1.4"/>`;
+  }).join('');
+  const diamonds = Array.from({ length: 8 }, (_, i) => `<path d="M150 ${150 - R.track + 3} l4 6 -4 6 -4 -6z" fill="#fff4c2" stroke="#b8902a" stroke-width=".8" transform="rotate(${i * 45 + 22.5} 150 150)"/>`).join('');
+  return `<svg class="rw-svg" viewBox="0 0 300 300" aria-hidden="true">
     <defs>
-      <radialGradient id="gwWood" cx="50%" cy="45%"><stop offset="70%" stop-color="#8a5a2b"/><stop offset="100%" stop-color="#4e2f12"/></radialGradient>
-      <radialGradient id="gwGold" cx="40%" cy="35%"><stop offset="0%" stop-color="#fff2b8"/><stop offset="60%" stop-color="#e2b84a"/><stop offset="100%" stop-color="#a77a1c"/></radialGradient>
+      <radialGradient id="rwWood${uid}" cx="50%" cy="45%"><stop offset="78%" stop-color="#7a4a1e"/><stop offset="92%" stop-color="#a8692c"/><stop offset="100%" stop-color="#3d210b"/></radialGradient>
+      <radialGradient id="rwTrack${uid}" cx="50%" cy="50%"><stop offset="86%" stop-color="#2b1a0c"/><stop offset="100%" stop-color="#6b4420"/></radialGradient>
+      <radialGradient id="rwGold${uid}" cx="40%" cy="35%"><stop offset="0%" stop-color="#fff4c4"/><stop offset="55%" stop-color="#e2b84a"/><stop offset="100%" stop-color="#8a5f12"/></radialGradient>
+      <radialGradient id="rwCone${uid}" cx="45%" cy="40%"><stop offset="0%" stop-color="#9a6a33"/><stop offset="100%" stop-color="#4a2c10"/></radialGradient>
     </defs>
-    <circle cx="150" cy="150" r="148" fill="url(#gwWood)"/>
-    <circle cx="150" cy="150" r="139" fill="none" stroke="#e2b84a" stroke-width="3"/>
-    <g class="gw-spin">${pockets}${skins}
-      <circle cx="150" cy="150" r="56" fill="url(#gwGold)" stroke="#7a5512" stroke-width="2"/>
-      ${Array.from({ length: 4 }, (_, i) => `<rect x="146" y="98" width="8" height="40" rx="4" fill="#c9962e" transform="rotate(${i * 45} 150 150)"/>`).join('')}
-      <circle cx="150" cy="150" r="16" fill="#fff2b8" stroke="#a77a1c" stroke-width="2"/>
+    <circle cx="150" cy="150" r="${R.rim}" fill="url(#rwWood${uid})"/>
+    <circle cx="150" cy="150" r="${R.track + 4}" fill="url(#rwTrack${uid})" stroke="#e8c15a" stroke-width="2"/>
+    ${diamonds}
+    <g class="rw-rotor">
+      <circle cx="150" cy="150" r="${R.pocketOut + 2}" fill="#e8c15a"/>
+      ${pockets}${frets}
+      <circle cx="150" cy="150" r="${R.cone}" fill="url(#rwCone${uid})" stroke="#e8c15a" stroke-width="2.5"/>
+      ${Array.from({ length: 8 }, (_, i) => `<path d="M150 ${150 - R.cone + 6} L${154} 150 L150 ${150 + 8} L146 150Z" fill="#c9962e" opacity=".55" transform="rotate(${i * 45} 150 150)"/>`).join('')}
+      <circle cx="150" cy="150" r="30" fill="url(#rwGold${uid})" stroke="#7a5512" stroke-width="2"/>
+      ${Array.from({ length: 4 }, (_, i) => `<g transform="rotate(${i * 90 + 45} 150 150)"><rect x="147" y="104" width="6" height="34" rx="3" fill="url(#rwGold${uid})" stroke="#7a5512" stroke-width="1"/><circle cx="150" cy="104" r="6" fill="url(#rwGold${uid})" stroke="#7a5512" stroke-width="1"/></g>`).join('')}
+      <circle cx="150" cy="150" r="9" fill="#fff4c4" stroke="#8a5f12" stroke-width="1.5"/>
     </g>
   </svg>`;
+}
+
+function lightsHTML(n = 24) {
+  return `<div class="rw-lights">${Array.from({ length: n }, (_, i) => `<i style="--a:${(i * 360) / n}deg;--d:${(i % 3) * 0.18}s"></i>`).join('')}</div>`;
 }
 
 function miniDeck(id, big = false) {
@@ -97,7 +116,6 @@ function miniDeck(id, big = false) {
 export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, onWallet }) {
   const w = S.wallet || { coins: 0, owned: ['classic'], equipped: 'classic' };
   const owned = w.owned || ['classic'];
-  if (!W.spinning) W.segs = segmentsFor(owned);
   const allOwned = SKINS.every((s) => s.free || owned.includes(s.id));
   const acct = S.account || { anon: true };
   if (acct.anon) return renderSignIn($app, { shell, bindNav, getNet, toast });
@@ -115,11 +133,10 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
   $app.innerHTML = shell('🎡 Prize Wheel', `
     <div class="gw">
       <div class="gw-coins"><span class="gw-coin">🪙</span><b id="gwCoins">${w.coins}</b> coins</div>
-      <div class="gw-stage" id="gwStage">
-        <div class="gw-pointer"></div>
-        <div class="gw-wheel" id="gwWheel" style="transform: rotate(${W.rot}deg)">${wheelSVG(W.segs)}</div>
-        <div class="gw-ballwrap" id="gwBallWrap"><div class="gw-ball" id="gwBall"></div></div>
-        <div class="gw-lights">${Array.from({ length: 16 }, (_, i) => `<i style="--a:${i * 22.5}deg;--d:${(i % 2) * 0.4}s"></i>`).join('')}</div>
+      <div class="gw-stage idle" id="gwStage">
+        <div class="rw-wheel">${rouletteSVG(null, 'p')}</div>
+        <div class="rw-ballwrap"><div class="rw-ball" style="transform: translateY(-58.5%)"></div></div>
+        ${lightsHTML()}
       </div>
       <button class="btn primary big gw-spinbtn" id="gwSpin" ${canSpin ? '' : 'disabled'}>${allOwned ? '🎉 You own every skin!' : W.spinning ? 'Spinning…' : `Spin · ${SPIN_COST} 🪙`}</button>
       <p class="muted sm center">${allOwned ? '' : w.coins < SPIN_COST ? `You need ${SPIN_COST - w.coins} more coins. ` : ''}You never win a skin you already have. Odds: ${Object.entries(oddsFor(owned)).map(([k, p]) => `<b style="color:${RARITY[k].color}">${RARITY[k].label}</b> ${Math.round(p * 100)}%`).join(' · ')}. Rare, Epic and Legendary decks are coming soon!</p>
@@ -141,9 +158,6 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
     </div>
     <div class="gw-reveal-host" id="gwReveal"></div>`, { back: true });
   bindNav();
-  const stg = document.getElementById('gwStage');
-  document.getElementById('gwBallWrap').style.transform = `rotate(${W.landed ? 0 : 40}deg)`;
-  document.getElementById('gwBall').style.transform = `translateY(${-(W.landed ? 127 : 142) * stg.clientWidth / 300}px)`;
   if (W.reveal) showReveal(W.reveal, { S, getNet, toast, rerender, onWallet, $app, again: () => spin() });
 
   $app.querySelectorAll('[data-equip]').forEach((b) => b.onclick = async () => {
@@ -167,52 +181,90 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
   async function spin() {
     if (W.spinning) return;
     W.reveal = null;
-    document.getElementById('gwReveal').innerHTML = '';
-    let res;
+    const host = document.getElementById('gwReveal');
+    host.innerHTML = '';
     W.spinning = true;
     const btn = document.getElementById('gwSpin');
     btn.disabled = true; btn.textContent = 'Spinning…';
+    let res;
     try { res = await (await getNet()).roll(); }
     catch (e) { W.spinning = false; toast(e.message); return rerender(); }
     document.getElementById('gwCoins').textContent = res.coins;
-    // land the wheel so a segment with the won skin sits under the pointer
-    const idx = W.segs.map((s, i) => (s.id === res.skin ? i : -1)).filter((i) => i >= 0);
-    const k = idx[Math.floor(Math.random() * idx.length)];
-    const step = 360 / W.segs.length;
-    const center = (k + 0.5) * step;
-    const jitter = (Math.random() - 0.5) * step * 0.5;
-    const target = W.rot + 360 * 6 + ((360 - ((W.rot + center + jitter) % 360)) % 360);
-    const wheel = document.getElementById('gwWheel');
-    const ballWrap = document.getElementById('gwBallWrap');
-    const ball = document.getElementById('gwBall');
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const T = reduce ? 600 : 5600;
-    wheel.animate([{ transform: `rotate(${W.rot}deg)` }, { transform: `rotate(${target}deg)` }], { duration: T, easing: 'cubic-bezier(.12,.62,.1,1)', fill: 'forwards' });
-    ballWrap.animate([{ transform: 'rotate(40deg)' }, { transform: `rotate(${-360 * 5}deg)` }], { duration: T, easing: 'cubic-bezier(.2,.55,.15,1)', fill: 'forwards' });
-    const k2 = document.getElementById('gwStage').clientWidth / 300; // the wheel is drawn 300 units wide
-    const y = (u) => `translateY(${-u * k2}px)`;
-    ball.animate([
-      { transform: y(142) }, { transform: y(142), offset: 0.62 },
-      { transform: y(129), offset: 0.74 }, { transform: y(135), offset: 0.8 },
-      { transform: y(127), offset: 0.88 }, { transform: y(127) },
-    ], { duration: T, easing: 'ease-out', fill: 'forwards' });
-    W.rot = target % 360;
-    setTimeout(() => {
-      const stage = document.getElementById('gwStage');
-      if (!stage) { W.spinning = false; return; }
-      stage.classList.add('zoom'); // zoom in on the winning pocket
-      stage.parentElement.classList.add('zooming');
-      setTimeout(() => {
-        W.spinning = false;
-        W.reveal = res.skin;
-        W.landed = true;
-        onWallet({ coins: res.coins, owned: res.owned, equipped: res.equipped }, true);
-        stage.classList.remove('zoom');
-        rerender();
-      }, reduce ? 200 : 1300);
-    }, T + 150);
+    runCutscene(host, res, owned, () => {
+      W.spinning = false;
+      W.reveal = res.skin;
+      onWallet({ coins: res.coins, owned: res.owned, equipped: res.equipped }, true);
+      rerender();
+    });
   }
   document.getElementById('gwSpin').onclick = spin;
+}
+
+// The spin, as a full-screen cutscene: the ball is launched round the rim, drops through the
+// deflectors while the camera closes in, the numbers flicker into deck options for a moment,
+// and the ball settles on the deck you won.
+function runCutscene(host, res, ownedBefore, done) {
+  const won = skinById(res.skin);
+  const pool = SKINS.filter((x) => !x.free && !ownedBefore.includes(x.id));
+  const k = Math.floor(Math.random() * NP); // the pocket the ball will land in
+  const opts = ORDER.map((_, i) => (i === k ? won : pool[Math.floor(Math.random() * pool.length)] || won));
+  host.innerHTML = `<div class="rw-cut" style="--rc:${RARITY[won.rarity].color}">
+      <div class="rw-spot"></div>
+      <div class="rw-cam" id="rwCam">
+        <div class="rw-stage" id="rwStage">
+          <div class="rw-wheel" id="rwWheel">${rouletteSVG(opts, 'c')}</div>
+          <div class="rw-ballwrap" id="rwBallWrap"><div class="rw-ball" id="rwBall"><span class="rw-trail"></span></div></div>
+          ${lightsHTML(32)}
+        </div>
+      </div>
+      <div class="rw-caption" id="rwCap">Spinning…</div>
+      <div class="rw-flash" id="rwFlash"></div>
+    </div>`;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const T = reduce ? 900 : 6400;
+  const stage = document.getElementById('rwStage');
+  const cam = document.getElementById('rwCam');
+  const wheel = document.getElementById('rwWheel');
+  const ballWrap = document.getElementById('rwBallWrap');
+  const ball = document.getElementById('rwBall');
+  const svg = stage.querySelector('.rw-svg');
+  const u = stage.clientWidth / 300; // wheel units -> pixels
+  // the rotor spins clockwise and stops with pocket k at the top, where the ball settles
+  const rotEnd = 360 * 4 + (360 - (k + 0.5) * STEP);
+  wheel.animate([{ transform: 'rotate(0deg)' }, { transform: `rotate(${rotEnd}deg)` }], { duration: T, easing: 'cubic-bezier(.18,.6,.12,1)', fill: 'forwards' });
+  // the ball races the other way round the outer track, then drops in and bounces to rest at the top
+  ballWrap.animate([{ transform: 'rotate(120deg)' }, { transform: `rotate(${-360 * 7}deg)` }], { duration: T, easing: 'cubic-bezier(.08,.55,.1,1)', fill: 'forwards' });
+  const y = (r) => `translateY(${-r * u}px)`;
+  ball.animate([
+    { transform: y(137) }, { transform: y(137), offset: 0.5 },
+    { transform: y(126), offset: 0.6 }, { transform: y(133), offset: 0.64 },
+    { transform: y(116), offset: 0.72 }, { transform: y(123), offset: 0.76 },
+    { transform: y(106), offset: 0.84 }, { transform: y(112), offset: 0.88 },
+    { transform: y(R.ball), offset: 0.94 }, { transform: y(R.ball) },
+  ], { duration: T, easing: 'linear', fill: 'forwards' });
+  // camera: a slow push in toward the top of the wheel, where the ball will land
+  const oy = 150 - R.ball; // ball's resting point, in wheel units from the top
+  cam.style.transformOrigin = `50% ${(oy / 300) * 100}%`;
+  cam.animate([
+    { transform: 'scale(.92)' }, { transform: 'scale(1)', offset: 0.35 },
+    { transform: 'scale(1.5)', offset: 0.72 }, { transform: 'scale(2.6)' },
+  ], { duration: T, easing: 'ease-in-out', fill: 'forwards' });
+  const cap = document.getElementById('rwCap');
+  const at = (ms, fn) => setTimeout(fn, reduce ? Math.min(ms, 300) : ms);
+  at(T * 0.48, () => { cap.textContent = 'No more bets!'; stage.classList.add('dropping'); });
+  // the numbers flicker into deck options, only for the last moments
+  at(T * 0.8, () => { svg.classList.add('show-opts'); cap.textContent = ''; });
+  at(T + 80, () => {
+    svg.querySelector(`.rw-pocket[data-p="${k}"]`)?.classList.add('win');
+    stage.classList.add('landed');
+    cap.innerHTML = `<b style="color:${RARITY[won.rarity].color}">${won.emoji} ${esc(won.name)}</b>`;
+  });
+  // final push into the pocket, a flash, then the reveal
+  at(T + 900, () => {
+    cam.animate([{ transform: 'scale(2.6)' }, { transform: 'scale(7)' }], { duration: 650, easing: 'cubic-bezier(.6,0,.9,.4)', fill: 'forwards' });
+    document.getElementById('rwFlash').animate([{ opacity: 0 }, { opacity: 1, offset: 0.7 }, { opacity: 1 }], { duration: 650, fill: 'forwards' });
+  });
+  at(T + 1600, () => { host.innerHTML = ''; done(); });
 }
 
 function showReveal(id, { S, getNet, toast, rerender, onWallet, $app, again }) {
