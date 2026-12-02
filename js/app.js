@@ -7,6 +7,7 @@ import napoleon from './games/napoleon.js';
 import { HAT, BEE } from './games/napoleon-ui.js';
 import { Host } from './host.js';
 import { renderPrize, skinById } from './gacha.js';
+import { coinSVG, coinBurst } from './coin.js';
 import { esc, cardHTML } from './cards.js';
 import { PIG, LAMB } from './games/gongzhu-ui.js';
 import { fishSVG, PALETTE } from './games/literature-ui.js';
@@ -113,8 +114,8 @@ function mySkin() {
   return S.wallet?.equipped || localStorage.getItem('cg-skin') || 'classic';
 }
 function coinPill() {
-  if (S.account?.anon) return '<button class="coin-pill" data-nav="prize" title="Sign in to collect coins">🪙 Sign in</button>';
-  return `<button class="coin-pill" data-nav="prize" title="Prize wheel">🪙 <span id="coinN">${S.wallet ? S.wallet.coins : '…'}</span></button>`;
+  if (S.account?.anon) return `<button class="coin-pill" data-nav="prize" title="Sign in to collect coins">${coinSVG()} Sign in</button>`;
+  return `<button class="coin-pill" data-nav="prize" title="Prize wheel">${coinSVG()}<span id="coinN">${S.wallet ? S.wallet.coins : '…'}</span></button>`;
 }
 function onWallet(w, quiet = false) {
   S.wallet = { ...(S.wallet || {}), ...w };
@@ -155,6 +156,7 @@ async function checkCoins(tries = 0) {
     localStorage.setItem('cg-claimed', JSON.stringify([...claimed].slice(-50)));
     if (r.coins != null) onWallet({ coins: r.coins }, true);
     if (r.amount > 0) {
+      coinBurst(innerWidth / 2, innerHeight * 0.45, Math.min(14, 4 + Math.round(r.amount / 6)));
       toast(`🪙 +${r.amount} coins${r.bots ? ' (bot game)' : ''}! Spin the prize wheel from the home screen.`, 5000);
       const pill = document.getElementById('coinN');
       if (pill) pill.textContent = S.wallet.coins;

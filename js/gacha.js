@@ -1,6 +1,7 @@
 // Prize wheel: spend coins on a casino-style roulette spin for a deck skin you don't own yet.
 // The server picks the skin (rarer = less likely); the wheel and ball then land on it and zoom in.
 import { cardHTML, backHTML, esc } from './cards.js';
+import { coinSVG } from './coin.js';
 
 export const RARITY = {
   common: { label: 'Common', color: '#3d8bff' },
@@ -148,13 +149,13 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
   }).join('');
   $app.innerHTML = shell('🎡 Prize Wheel', `
     <div class="gw">
-      <div class="gw-coins"><span class="gw-coin">🪙</span><b id="gwCoins">${w.coins}</b> coins</div>
+      <div class="gw-coins">${coinSVG('gw-coin')}<b id="gwCoins">${w.coins}</b> coins</div>
       <div class="gw-stage idle" id="gwStage">
         <div class="rw-wheel">${rouletteSVG(null, 'p')}</div>
         <div class="rw-ballwrap"><div class="rw-ball" style="transform: translateY(-58.5%)"></div></div>
         ${lightsHTML()}
       </div>
-      <button class="btn primary big gw-spinbtn" id="gwSpin" ${canSpin ? '' : 'disabled'}>${allOwned ? '🎉 You own every skin!' : W.spinning ? 'Spinning…' : `Spin · ${SPIN_COST} 🪙`}</button>
+      <button class="btn primary big gw-spinbtn" id="gwSpin" ${canSpin ? '' : 'disabled'}>${allOwned ? '🎉 You own every skin!' : W.spinning ? 'Spinning…' : `Spin · ${SPIN_COST} ${coinSVG('inline')}`}</button>
       <p class="muted sm center">${allOwned ? '' : w.coins < SPIN_COST ? `You need ${SPIN_COST - w.coins} more coins. ` : ''}You never win a skin you already have. Odds: ${Object.entries(oddsFor(owned)).map(([k, p]) => `<b style="color:${RARITY[k].color}">${RARITY[k].label}</b> ${Math.round(p * 100)}%`).join(' · ')}.</p>
       <h3 class="gw-h">My deck skins</h3>
       <p class="muted sm">The host's skin is used for everyone at the table.</p>
@@ -298,7 +299,7 @@ function showReveal(id, { S, getNet, toast, rerender, onWallet, $app, again }) {
       <p class="muted">New deck skin unlocked</p>
       <div class="row wrap center">
         <button class="btn primary" data-requip>Equip it</button>
-        ${canAgain ? `<button class="btn" data-ragain>Spin again · ${SPIN_COST} 🪙</button>` : ''}
+        ${canAgain ? `<button class="btn" data-ragain>Spin again · ${SPIN_COST} ${coinSVG('inline')}</button>` : ''}
         <button class="btn ghost" data-rclose>Close</button>
       </div>
     </div></div>`;
@@ -316,7 +317,7 @@ function renderSignIn($app, { shell, bindNav, getNet, toast }) {
   const preview = SKINS.filter((x) => !x.free).slice(0, 4).map((x) => miniDeck(x.id)).join('');
   $app.innerHTML = shell('🎡 Prize Wheel', `
     <div class="gw gw-signin">
-      <div class="gw-lockhero">🔒🪙</div>
+      <div class="gw-lockhero">${coinSVG('hero')}<span class="gw-lock-badge">🔒</span></div>
       <h2>Sign in to collect coins</h2>
       <p class="muted">Earn coins by playing, then spin the prize wheel for new card decks. Coins and decks are saved to your email, so you can use them on any device.</p>
       <div class="gw-previews">${preview}</div>
