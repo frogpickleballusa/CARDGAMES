@@ -121,6 +121,12 @@ export async function signInEmail(email) {
   if (r2.error) throw new Error(r2.error.message);
   return 'signin';
 }
+// get a fresh sign-in token (e.g. right after adding an email, so it no longer says "guest")
+export async function refresh() {
+  const r = await sb.auth.refreshSession();
+  if (r.data?.user) user = r.data.user;
+  return user;
+}
 export async function signOut() {
   await sb.auth.signOut();
   user = null;

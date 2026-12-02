@@ -126,9 +126,16 @@ async function loadWallet() {
     const n = await getNet();
     await n.ensureAuth();
     S.account = n.account();
+    if (S.account.anon) {
+      // just added an email? the saved sign-in may still say "guest", so refresh it once
+      await n.refresh().catch(() => {});
+      S.account = n.account();
+    }
     if (S.account.anon) { S.wallet = null; localStorage.removeItem('cg-skin'); rerender(); return; }
     onWallet(await n.wallet());
-  } catch (e) { /* offline: coins show next time */ }
+  } catch (e) {
+    if (/sign in/i.test(e.message || '')) { try { const n = await getNet(); await n.refresh(); onWallet(await n.wallet()); } catch (e2) { /* shown later */ } }
+  }
 }
 // When a game finishes, collect coins once (the server works out the amount from the final standings).
 const claimed = new Set(JSON.parse(localStorage.getItem('cg-claimed') || '[]'));
@@ -156,6 +163,8 @@ async function checkCoins(tries = 0) {
     // the host may still be saving the final result: try again shortly
     claimed.delete(key);
     if (/game_not_over/.test(e.message) && tries < 6) setTimeout(() => checkCoins(tries + 1), 1500);
+    else if (/sign in/i.test(e.message) && tries < 1) { try { await (await getNet()).refresh(); } catch (e2) { /* ignore */ } setTimeout(() => checkCoins(tries + 1), 300); }
+    else if (!/game_not_over/.test(e.message)) toast('🪙 Couldn’t collect your coins: ' + e.message, 5000);
   }
 }
 
@@ -690,7 +699,7 @@ if ('serviceWorker' in navigator) {
   if (/access_token|error_description|type=(signup|email_change|magiclink)/.test(location.hash + location.search)) {
     try { await getNet(); } catch (e) { /* ignore */ }
     if (/error_description/.test(location.hash)) toast(decodeURIComponent((location.hash.match(/error_description=([^&]+)/) || [])[1] || 'Sign-in link expired').replace(/\+/g, ' '), 6000);
-    else toast('✅ Signed in! Your coins and skins are saved to your email.', 5000);
+    else { try { await (await getNet()).refresh(); } catch (e) { /* ignore */ } toast('✅ Signed in! Your coins and skins are saved to your email.', 5000); }
     history.replaceState(null, '', location.pathname);
   }
   render();
