@@ -31,6 +31,22 @@ export const SKINS = [
   { id: 'u-stars', name: 'Starry Night', rarity: 'uncommon', emoji: '⭐', color: '#25306b', weight: 5 },
   { id: 'u-hearts', name: 'Sweethearts', rarity: 'uncommon', emoji: '💕', color: '#f27fa5', weight: 5 },
   { id: 'u-diamonds', name: 'Diamonds', rarity: 'uncommon', emoji: '💎', color: '#7a62d9', weight: 5 },
+  // Rare: themed decks (illustrated backs, a watermark on every card)
+  { id: 'pond', name: 'Frog Pond', rarity: 'rare', emoji: '🐸', color: '#7cc46a', weight: 3 },
+  { id: 'boba', name: 'Boba Tea', rarity: 'rare', emoji: '🧋', color: '#c49a6c', weight: 3 },
+  { id: 'sakura', name: 'Sakura', rarity: 'rare', emoji: '🌸', color: '#f4a6bd', weight: 3 },
+  { id: 'pickle', name: 'Pickleball', rarity: 'rare', emoji: '🏓', color: '#b5e61d', weight: 3 },
+  { id: 'kimchi', name: 'Kimchi', rarity: 'rare', emoji: '🌶️', color: '#e0463a', weight: 3 },
+  { id: 'mochi', name: 'Mochi', rarity: 'rare', emoji: '🍡', color: '#f0a8c4', weight: 3 },
+  // Epic: art on the aces and face cards
+  { id: 'galaxy', name: 'Galaxy', rarity: 'epic', emoji: '🪐', color: '#5b44b8', weight: 1.5 },
+  { id: 'empire', name: 'Golden Empire', rarity: 'epic', emoji: '👑', color: '#e2b84a', weight: 1.5 },
+  { id: 'jade', name: 'Jade Dragon', rarity: 'epic', emoji: '🐉', color: '#3fae7a', weight: 1.5 },
+  { id: 'neon', name: 'Neon Night', rarity: 'epic', emoji: '🎸', color: '#25d9e6', weight: 1.5 },
+  // Legendary: face-card art plus animation
+  { id: 'frogking', name: 'Frog King', rarity: 'legendary', emoji: '🐸', color: '#3f9a3f', weight: 0.5 },
+  { id: 'holo', name: 'Holo Rainbow', rarity: 'legendary', emoji: '🦄', color: '#c38bff', weight: 0.5 },
+  { id: 'inferno', name: 'Inferno', rarity: 'legendary', emoji: '🔥', color: '#e0561f', weight: 0.5 },
 ];
 // chance of each rarity on a spin, given what you still don't own
 export function oddsFor(owned) {
@@ -139,7 +155,7 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
         ${lightsHTML()}
       </div>
       <button class="btn primary big gw-spinbtn" id="gwSpin" ${canSpin ? '' : 'disabled'}>${allOwned ? '🎉 You own every skin!' : W.spinning ? 'Spinning…' : `Spin · ${SPIN_COST} 🪙`}</button>
-      <p class="muted sm center">${allOwned ? '' : w.coins < SPIN_COST ? `You need ${SPIN_COST - w.coins} more coins. ` : ''}You never win a skin you already have. Odds: ${Object.entries(oddsFor(owned)).map(([k, p]) => `<b style="color:${RARITY[k].color}">${RARITY[k].label}</b> ${Math.round(p * 100)}%`).join(' · ')}. Rare, Epic and Legendary decks are coming soon!</p>
+      <p class="muted sm center">${allOwned ? '' : w.coins < SPIN_COST ? `You need ${SPIN_COST - w.coins} more coins. ` : ''}You never win a skin you already have. Odds: ${Object.entries(oddsFor(owned)).map(([k, p]) => `<b style="color:${RARITY[k].color}">${RARITY[k].label}</b> ${Math.round(p * 100)}%`).join(' · ')}.</p>
       <h3 class="gw-h">My deck skins</h3>
       <p class="muted sm">The host's skin is used for everyone at the table.</p>
       <div class="gw-grid">${coll}</div>

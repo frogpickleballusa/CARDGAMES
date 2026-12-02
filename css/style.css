@@ -1403,3 +1403,49 @@ body[data-game="napoleon"] .top { background: rgba(11,17,38,.92); border-bottom:
   text-shadow: 0 0 14px rgba(255,200,60,.7), 0 2px 0 #000; letter-spacing: .04em; }
 .rw-flash { position: absolute; inset: 0; background: radial-gradient(circle, #fff, var(--rc) 70%); opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .gw-stage.idle .rw-wheel, .rw-lights i, .rw-spot { animation: none; } }
+
+/* ---------- Epic & Legendary: art on aces and face cards (where the big suit sits) ---------- */
+[data-skin="galaxy"]   { --art-A: '🪐'; --art-K: '👨‍🚀'; --art-Q: '👩‍🚀'; --art-J: '👽'; }
+[data-skin="empire"]   { --art-A: '🦅'; --art-K: '🤴'; --art-Q: '👸'; --art-J: '💂'; }
+[data-skin="jade"]     { --art-A: '🐉'; --art-K: '🐯'; --art-Q: '🦚'; --art-J: '🎏'; }
+[data-skin="neon"]     { --art-A: '💿'; --art-K: '🎸'; --art-Q: '🎤'; --art-J: '🕹️'; }
+[data-skin="frogking"] { --art-A: '🪷'; --art-K: '🤴'; --art-Q: '👸'; --art-J: '🐸'; }
+[data-skin="holo"]     { --art-A: '🦄'; --art-K: '🌈'; --art-Q: '🧚'; --art-J: '🌟'; }
+[data-skin="inferno"]  { --art-A: '🔥'; --art-K: '🐲'; --art-Q: '🌋'; --art-J: '☄️'; }
+[data-skin="inferno"] { --sk-face: radial-gradient(ellipse at 50% 110%, rgba(255,120,40,.35), transparent 60%), linear-gradient(#fff7ec, #ffe3c7); --sk-border: #e0561f; --sk-ink: #3a1406; --sk-red: #d62d1f; --sk-mark: '🔥';
+  --sk-back: radial-gradient(ellipse at 50% 100%, #ffd25a, #ff7a1a 35%, #b3200f 70%, #4a0b05); --sk-edge: #ffd25a; --sk-glow: 0 0 10px rgba(255,120,40,.6); --sk-anim: skFlicker 1.8s ease-in-out infinite; }
+@keyframes skFlicker { 0%, 100% { filter: brightness(1); } 30% { filter: brightness(1.08) saturate(1.1); } 55% { filter: brightness(.97); } 75% { filter: brightness(1.06); } }
+
+/* playing cards (rank is the first letter of data-c) and Guandan cards (rank 11–14 at the end of data-id) */
+[data-skin] .card[data-c^="A"]:not(.back) .cs::before, [data-skin] .gcard[data-id$="14"] .cs::before { content: var(--art-A, none); }
+[data-skin] .card[data-c^="K"]:not(.back) .cs::before, [data-skin] .gcard[data-id$="13"] .cs::before { content: var(--art-K, none); }
+[data-skin] .card[data-c^="Q"]:not(.back) .cs::before, [data-skin] .gcard[data-id$="12"] .cs::before { content: var(--art-Q, none); }
+[data-skin] .card[data-c^="J"]:not(.back):not(.joker) .cs::before, [data-skin] .gcard[data-id$="11"] .cs::before { content: var(--art-J, none); }
+:is([data-skin="galaxy"], [data-skin="empire"], [data-skin="jade"], [data-skin="neon"], [data-skin="frogking"], [data-skin="holo"], [data-skin="inferno"])
+  :is(.card[data-c^="A"], .card[data-c^="K"], .card[data-c^="Q"], .card[data-c^="J"]):not(.back):not(.joker) .cs,
+:is([data-skin="galaxy"], [data-skin="empire"], [data-skin="jade"], [data-skin="neon"], [data-skin="frogking"], [data-skin="holo"], [data-skin="inferno"])
+  :is(.gcard[data-id$="14"], .gcard[data-id$="13"], .gcard[data-id$="12"], .gcard[data-id$="11"]) .cs {
+  color: transparent; font-size: calc(var(--w) * .58); right: 2px; bottom: 1px;
+}
+:is(.card, .gcard) .cs::before { position: absolute; right: 0; bottom: 0; color: #000; line-height: 1; }
+
+/* ---------- Legendary: animated ---------- */
+/* a light sheen sweeps across every card, and the art bobs */
+:is([data-skin="frogking"], [data-skin="holo"], [data-skin="inferno"]) :is(.card:not(.joker), .gcard:not(.jk)) {
+  background-image: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.55) 50%, transparent 60%), var(--sk-face);
+  background-size: 250% 100%, 100% 100%; background-position: 150% 0, 0 0;
+  animation: skSheen 3.6s ease-in-out infinite, var(--sk-anim, none);
+}
+:is([data-skin="frogking"], [data-skin="holo"], [data-skin="inferno"]) .card.back {
+  background-image: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.45) 50%, transparent 60%), var(--sk-back);
+  background-size: 250% 100%, 100% 100%; animation: skSheen 3.6s ease-in-out infinite;
+}
+@keyframes skSheen { 0%, 55% { background-position: 150% 0, 0 0; } 100% { background-position: -60% 0, 0 0; } }
+:is([data-skin="frogking"], [data-skin="holo"], [data-skin="inferno"]) .cs::before { animation: skBob 2.2s ease-in-out infinite; display: inline-block; }
+@keyframes skBob { 50% { transform: translateY(-2px) rotate(-6deg) scale(1.06); } }
+[data-skin="holo"] :is(.card:not(.joker), .gcard:not(.jk)) {
+  background-image: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.6) 50%, transparent 60%), linear-gradient(120deg, #ffe3f3, #e3f0ff, #e6ffe9, #fff8d6, #ffe3f3);
+  background-size: 250% 100%, 300% 300%; animation: skSheen 3.6s ease-in-out infinite, skHoloFace 6s linear infinite;
+}
+@keyframes skHoloFace { to { background-position: -60% 0, 300% 0; } }
+@media (prefers-reduced-motion: reduce) { [data-skin] :is(.card, .gcard), [data-skin] .cs::before { animation: none !important; } }
