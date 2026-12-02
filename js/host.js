@@ -219,7 +219,7 @@ export class Host {
     if (!quiet) this.onView?.(pub, this.game.privateView(this.full, this.mySeat), this.seats);
     if (!this.net) return;
     const hands = this.seats
-      .map((s, i) => (s && !s.bot && s.uid ? { seat: i, uid: s.uid, view: { ...this.game.privateView(this.full, i), _seq: seq } } : null))
+      .map((s, i) => (s && (!s.bot || s.away) && s.uid ? { seat: i, uid: s.uid, view: { ...this.game.privateView(this.full, i), _seq: seq } } : null))
       .filter(Boolean);
     // fast lane first (guests see the move in a few hundredths of a second), then the database save
     if (this.fast && !quiet) this.fast.sendViews(hands.filter((h) => h.seat !== this.mySeat), pub).catch((e) => console.warn(e));

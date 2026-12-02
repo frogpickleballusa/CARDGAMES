@@ -305,7 +305,7 @@ export function render(root, ctx) {
   }
   // sub out: hand my seat to an expert bot while I'm away, or take it back
   if (away && !ended) {
-    status = '🤖 <b>An expert bot is playing your seat.</b> Tap “Take my seat back” whenever you return.';
+    status = '🤖 <b>An expert bot is playing your seat</b> (your cards are below). Tap “Take my seat back” whenever you return.';
     setPart($('.gd-status'), status);
     controls = '<div class="gd-controls"><button class="btn primary" data-act="subIn">↩ Take my seat back</button>' + (pub.recapHands?.length ? '<button class="btn ghost" data-act="recap">🎞 Past hands</button>' : '') + '</div>';
   } else if (!ended && (playing || pub.phase === 'return') && !pub.out.includes(me) && !(pub.phase === 'return' && tributeTurn)) {
@@ -343,8 +343,7 @@ export function render(root, ctx) {
     if (pub.phase === 'return') cls = optMatch(id) || (retOK && retOK.has(id)) ? 'opt' : 'dim';
     return `<div class="gh-slot ${extra} ${d.c}" style="${d.s}">${card(id, L, { cls })}</div>`;
   };
-  if (away) setPart($('.gd-hand'), '');
-  else setPart($('.gd-hand'), groups.map((g) => `<div class="grp">${sortIds(g).map(cardIn).join('')}</div>`).join('') + loose.map((id, k) => cardIn(id, k === 0 && groups.length ? 'after-grp' : '')).join(''));
+  setPart($('.gd-hand'), groups.map((g) => `<div class="grp">${sortIds(g).map(cardIn).join('')}</div>`).join('') + loose.map((id, k) => cardIn(id, k === 0 && groups.length ? 'after-grp' : '')).join(''));
   $('.gd-hand').classList.toggle('my-turn', myTurn);
   applySelection(root);
 
