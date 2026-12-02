@@ -6,6 +6,7 @@ import guandan from './games/guandan.js';
 import napoleon from './games/napoleon.js';
 import { HAT, BEE } from './games/napoleon-ui.js';
 import { Host } from './host.js';
+import { renderPrize, skinById } from './gacha.js';
 import { esc, cardHTML } from './cards.js';
 import { PIG, LAMB } from './games/gongzhu-ui.js';
 import { fishSVG, PALETTE } from './games/literature-ui.js';
@@ -61,7 +62,10 @@ function rerender() {
 
 function render() {
   document.body.dataset.game = S.screen === 'game' ? S.gameId : '';
+  // the host's deck skin is used at the table; everywhere else, your own
+  document.body.dataset.skin = (S.screen === 'game' && S.pub?._skin) || mySkin();
   if (S.screen === 'home') renderHome();
+  else if (S.screen === 'prize') renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, onWallet });
   else if (S.screen === 'setup') renderSetup();
   else if (S.screen === 'lobby') renderLobby();
   else if (S.screen === 'game') renderGame();
@@ -101,11 +105,54 @@ function renderOverlays() {
   };
 }
 
+// ---------- coins & skins ----------
+function mySkin() { return S.wallet?.equipped || localStorage.getItem('cg-skin') || 'classic'; }
+function coinPill() {
+  return `<button class="coin-pill" data-nav="prize" title="Prize wheel">🪙 <span id="coinN">${S.wallet ? S.wallet.coins : '…'}</span></button>`;
+}
+function onWallet(w, quiet = false) {
+  S.wallet = { ...(S.wallet || {}), ...w };
+  if (S.wallet.equipped) localStorage.setItem('cg-skin', S.wallet.equipped);
+  if (!quiet || S.screen !== 'prize') rerender();
+}
+async function loadWallet() {
+  try {
+    const n = await getNet();
+    const w = await n.wallet();
+    S.account = n.account();
+    onWallet(w);
+  } catch (e) { /* offline: coins show next time */ }
+}
+// When a game finishes, collect coins once (the server works out the amount from the final standings).
+const claimed = new Set(JSON.parse(localStorage.getItem('cg-claimed') || '[]'));
+async function checkCoins(tries = 0) {
+  const p = S.pub;
+  if (!p?._standings || !p._gid || S.mySeat == null || S.mySeat < 0) return;
+  const key = `${S.code || 'practice'}:${p._gid}`;
+  if (claimed.has(key)) return;
+  claimed.add(key);
+  try {
+    const n = await getNet();
+    const r = S.mode === 'online' ? await n.claim(S.code) : await n.claimPractice(p._standings[S.mySeat] || 2);
+    localStorage.setItem('cg-claimed', JSON.stringify([...claimed].slice(-50)));
+    if (r.coins != null) onWallet({ coins: r.coins }, true);
+    if (r.amount > 0) {
+      toast(`🪙 +${r.amount} coins${r.bots ? ' (bot game)' : ''}! Spin the prize wheel from the home screen.`, 5000);
+      const pill = document.getElementById('coinN');
+      if (pill) pill.textContent = S.wallet.coins;
+    } else if (r.capped) toast('🪙 You’ve hit today’s limit for practice coins. Play with friends for more!', 4500);
+  } catch (e) {
+    // the host may still be saving the final result: try again shortly
+    claimed.delete(key);
+    if (/game_not_over/.test(e.message) && tries < 6) setTimeout(() => checkCoins(tries + 1), 1500);
+  }
+}
+
 function shell(title, body, opts = {}) {
   return `<header class="top">
     ${opts.back ? '<button class="btn sm ghost" data-nav="home">← Home</button>' : '<span class="brand"><img src="icons/logo.svg" alt="" class="brand-logo"> Card Night</span>'}
     <span class="title">${title}</span>
-    ${opts.menu ? `<span class="top-actions">${opts.pause ? '<button class="btn sm ghost pause-btn" data-nav="pause" title="Pause the game for everyone">⏸</button>' : ''}<button class="btn sm ghost" data-nav="menu">☰</button></span>` : '<span></span>'}
+    ${opts.coins ? coinPill() : opts.menu ? `<span class="top-actions">${opts.pause ? '<button class="btn sm ghost pause-btn" data-nav="pause" title="Pause the game for everyone">⏸</button>' : ''}<button class="btn sm ghost" data-nav="menu">☰</button></span>` : opts.coins === false ? '' : '<span></span>'}
   </header><main>${body}</main>`;
 }
 
@@ -113,6 +160,7 @@ function bindNav() {
   $app.querySelectorAll('[data-nav]').forEach((b) => b.onclick = async () => {
     if (b.dataset.nav === 'home') await leave();
     if (b.dataset.nav === 'menu') { S.menu = true; render(); }
+    if (b.dataset.nav === 'prize') { S.screen = 'prize'; render(); loadWallet(); }
     if (b.dataset.nav === 'pause' && S.pub) send({ type: S.pub._pause ? '_resume' : '_pause' });
   });
 }
@@ -179,7 +227,8 @@ function renderHome() {
         </div>
       </div>`).join('')}
     </div>
-    <p class="footer-note">Made for game night 🃏</p>`);
+    <p class="footer-note">Made for game night 🃏</p>`, { coins: true });
+  bindNav();
   const logo = document.getElementById('heroLogo');
   logo.onclick = () => { logo.classList.remove('boing'); void logo.offsetWidth; logo.classList.add('boing'); };
   const ib = document.getElementById('installBtn');
@@ -263,7 +312,7 @@ function startLocal() {
   S.host = new Host({
     game: g, seats, cfg: S.setup.cfg, mySeat: me,
     onView: (pub, priv, seatsNow) => { S.pub = pub; S.priv = priv; S.seats = seatsNow; rerender(); },
-    onError: toast,
+    onError: toast, skin: mySkin(),
   });
   S.screen = 'game';
   S.host.start();
@@ -342,7 +391,7 @@ async function enterGame(room) {
       S.host = new Host({
         game: g, code: room.code, net: n, fast: S.fast, seats: room.seats, cfg: room.cfg, mySeat: S.mySeat,
         onView: (pub, priv, seatsNow) => { S.pub = pub; S.priv = priv; S.seats = seatsNow; rerender(); },
-        onError: toast,
+        onError: toast, skin: mySkin(),
       });
       const full = await n.fetchPrivate(room.code);
       if (full) await S.host.resume(full);
@@ -508,7 +557,7 @@ function renderLobby() {
     S.host = new Host({
       game: g, code: S.code, net: n, fast: S.fast, seats: seatsNow, cfg: fresh.cfg, mySeat: S.mySeat,
       onView: (pub, priv, sNow) => { S.pub = pub; S.priv = priv; S.seats = sNow; rerender(); },
-      onError: toast,
+      onError: toast, skin: mySkin(),
     });
     S.screen = 'game';
     await S.host.start();
@@ -551,6 +600,7 @@ function renderGame() {
   if (!S.pub) { root.innerHTML = '<p class="center muted">Loading game…</p>'; return; }
   g.render(root, { pub: S.pub, priv: S.priv, mySeat: S.mySeat, send, isHost: S.isHost, seats: S.seats, recaps: loadRecaps });
   renderPause();
+  checkCoins();
 }
 
 // ---------- pause (any player can pause or resume, for everyone) ----------
@@ -625,7 +675,15 @@ if ('serviceWorker' in navigator) {
 
 // ---------- boot ----------
 (async function boot() {
+  // coming back from an email sign-in link: let Supabase read it before anything changes the URL
+  if (/access_token|error_description|type=(signup|email_change|magiclink)/.test(location.hash + location.search)) {
+    try { await getNet(); } catch (e) { /* ignore */ }
+    if (/error_description/.test(location.hash)) toast(decodeURIComponent((location.hash.match(/error_description=([^&]+)/) || [])[1] || 'Sign-in link expired').replace(/\+/g, ' '), 6000);
+    else toast('✅ Signed in! Your coins and skins are saved to your email.', 5000);
+    history.replaceState(null, '', location.pathname);
+  }
   render();
+  loadWallet();
   const code = new URLSearchParams(location.search).get('room');
   if (code && S.name) await joinByCode(code.toUpperCase());
   else if (code) toast('Enter your name, then tap Join room');

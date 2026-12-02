@@ -208,6 +208,8 @@ const game = {
     if (backOf(f, seat) && f.phase === 'return') v.returnable = GD.returnable(f, seat);
     return v;
   },
+  // final placing of each seat (1 = best) once the game is over, used for coins
+  standings: (f) => (f.phase === 'over' && f.winner != null ? f.names.map((_, s) => (s % 2 === f.winner ? 1 : 2)) : null),
   render,
   // finished hands, for the recap (saved by the host so everyone can replay them)
   archive: (f) => (f.recaps || []).map((r) => ({ hand: r.hand, data: r })),

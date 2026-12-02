@@ -206,6 +206,8 @@ const game = {
     if (f.lastDrawn && f.lastDrawn.seat === seat) v.lastDrawn = f.lastDrawn.card;
     return v;
   },
+  // final placing of each seat (1 = best) once the game is over, used for coins
+  standings: (f) => (f.phase === 'gameOver' ? f.scores.map((v) => 1 + f.scores.filter((o) => o < v).length) : null), // low score wins
   render,
 };
 export default game;

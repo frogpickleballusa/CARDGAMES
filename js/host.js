@@ -1,8 +1,8 @@
 // The host runs the game engine (and the bots). Other players send actions;
 // the host validates them, updates the state and publishes public + per-player views.
 export class Host {
-  constructor({ game, code = null, net = null, fast = null, seats, cfg, mySeat, onView, onError }) {
-    Object.assign(this, { game, code, net, fast, seats, cfg, mySeat, onView, onError });
+  constructor({ game, code = null, net = null, fast = null, seats, cfg, mySeat, onView, onError, skin = 'classic' }) {
+    Object.assign(this, { game, code, net, fast, seats, cfg, mySeat, onView, onError, skin });
     this.q = Promise.resolve();
     this.botTimer = null;
     this.full = null;
@@ -34,6 +34,7 @@ export class Host {
       this.full._lastAction = this.full._lastAction || 0;
       this.full.hostSeat = this.mySeat;
       this.full._seq = Date.now(); // keeps counting up even across a brand-new game in the same room
+      this.full._gid = Date.now().toString(36); // identifies this game (coins are paid once per game)
       this.syncBots();
       await this.publish({ clear: true, status: 'playing', seats: true });
       this.scheduleBots();
@@ -141,11 +142,12 @@ export class Host {
       const last = this.full?._lastAction || 0, seq = this.full?._seq || 0, nonce = this.full?._nonce || {};
       this.full = this.game.init(this.cfg, this.seats.length, this.names());
       this.full._lastAction = last; this.full._seq = seq; this.full._nonce = nonce;
+      this.full._gid = Date.now().toString(36);
       this.full.hostSeat = this.mySeat;
       this.syncBots();
     } else {
       // bookkeeping the game doesn't own (a take-back restores an old snapshot, but these must never go backwards)
-      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats, botLevels: this.full.botLevels, away: this.full.away, _pause: this.full._pause };
+      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats, botLevels: this.full.botLevels, away: this.full.away, _pause: this.full._pause, _gid: this.full._gid };
       try {
         this.game.act(this.full, seat, action);
         Object.assign(this.full, keep);
@@ -214,7 +216,9 @@ export class Host {
   async publish({ clear = false, status = null, seats = false, quiet = false }) {
     // every published state gets a number, so devices can ignore anything older that arrives late
     const seq = quiet ? (this.full._seq || 0) : (this.full._seq = (this.full._seq || 0) + 1);
-    const pub = { ...this.game.publicView(this.full), _seq: seq, _pause: this.full._pause || null };
+    const pub = { ...this.game.publicView(this.full), _seq: seq, _pause: this.full._pause || null,
+      _skin: this.skin || 'classic', _gid: this.full._gid || null,
+      _standings: this.game.standings ? this.game.standings(this.full) : null };
     delete pub._nonce;
     if (!quiet) this.onView?.(pub, this.game.privateView(this.full, this.mySeat), this.seats);
     if (!this.net) return;

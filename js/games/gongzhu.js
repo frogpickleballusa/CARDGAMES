@@ -216,6 +216,8 @@ const game = {
     return { hand: f.hands[seat], legal: legalCards(f, seat) };
   },
 
+  // final placing of each seat (1 = best) once the game is over, used for coins
+  standings: (f) => (f.phase === 'gameOver' ? f.scores.map((v) => 1 + f.scores.filter((o) => o > v).length) : null),
   render,
 };
 export default game;

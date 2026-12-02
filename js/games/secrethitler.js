@@ -298,6 +298,8 @@ const game = {
     if (f.phase === 'vote' && f.votes[seat] !== undefined) v.myVote = f.votes[seat];
     return v;
   },
+  // final placing of each seat (1 = best) once the game is over, used for coins
+  standings: (f) => (f.phase === 'over' ? f.roles.map((r) => (partyOf(r) === f.winner ? 1 : 2)) : null),
   render,
 };
 export default game;

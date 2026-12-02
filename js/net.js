@@ -9,6 +9,8 @@ export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
 });
 
 let user = null;
+// keep the current player in sync (e.g. after opening an email sign-in link)
+sb.auth.onAuthStateChange((_e, session) => { if (session?.user) user = session.user; });
 export async function ensureAuth() {
   if (user) return user;
   const { data } = await sb.auth.getSession();
@@ -28,6 +30,9 @@ const friendly = (e) => {
   if (m.includes('seat_taken')) return 'Someone is already sitting there.';
   if (m.includes('game_already_started')) return 'That game already started.';
   if (m.includes('duplicate key')) return 'Room code taken — try again.';
+  if (m.includes('not_enough_coins')) return 'Not enough coins yet — play a game to earn more!';
+  if (m.includes('all_owned')) return 'You already own every skin! 🎉';
+  if (m.includes('not_owned')) return 'You don’t own that skin yet.';
   return m;
 };
 const check = (r) => {
@@ -89,4 +94,33 @@ export function subscribe(code, { onRoom, onView, onAction }) {
   if (onAction) ch.on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'cg_actions', filter: `code=eq.${code}` }, (p) => onAction(p.new));
   ch.subscribe();
   return () => sb.removeChannel(ch);
+}
+
+// ---------- coins, skins & account ----------
+export const wallet = async () => check(await sb.rpc('cg_wallet'));
+export const roll = async () => check(await sb.rpc('cg_roll'));
+export const equip = async (skin) => check(await sb.rpc('cg_equip', { p_skin: skin }));
+export const claim = async (code) => check(await sb.rpc('cg_claim', { p_code: code }));
+export const claimPractice = async (rank) => check(await sb.rpc('cg_claim_practice', { p_rank: rank }));
+
+export function account() {
+  return { email: user?.email || null, anon: !user || user.is_anonymous || !user.email };
+}
+const back = () => location.origin + location.pathname;
+// Save this player's coins to an email. A brand-new email is attached to the current player
+// (same coins); an email that already has an account gets a sign-in link instead.
+export async function signInEmail(email) {
+  await ensureAuth();
+  if (account().anon) {
+    const r = await sb.auth.updateUser({ email }, { emailRedirectTo: back() });
+    if (!r.error) return 'linked';
+    if (!/already|registered|exists/i.test(r.error.message)) throw new Error(r.error.message);
+  }
+  const r2 = await sb.auth.signInWithOtp({ email, options: { shouldCreateUser: false, emailRedirectTo: back() } });
+  if (r2.error) throw new Error(r2.error.message);
+  return 'signin';
+}
+export async function signOut() {
+  await sb.auth.signOut();
+  user = null;
 }

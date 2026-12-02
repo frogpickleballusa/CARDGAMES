@@ -174,6 +174,8 @@ const game = {
   privateView(f, seat) {
     return { hand: f.hands[seat], askable: askable(f, seat) };
   },
+  // final placing of each seat (1 = best) once the game is over, used for coins
+  standings: (f) => (f.phase === 'over' ? f.names.map((_, s) => (f.winner === 'tie' || team(s) === f.winner ? 1 : 2)) : null),
   render,
 };
 export default game;
