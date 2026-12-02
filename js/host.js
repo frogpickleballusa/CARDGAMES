@@ -15,6 +15,8 @@ export class Host {
     this.full.botSeats = this.seats.map((s) => !!s?.bot);
     // each bot's own difficulty (set per seat in the lobby), falling back to the room's default
     this.full.botLevels = this.seats.map((s) => (s?.bot ? (s.level || this.cfg?.botLevel || 'medium') : null));
+    // seats whose player handed them to a bot for now (they can take them back)
+    this.full.away = this.seats.map((s) => !!s?.away);
   }
 
   // Finished hands for the recap, straight from the game on this device.
@@ -90,7 +92,8 @@ export class Host {
   // (fast lane + database) is only played once.
   async applyFrom(uid, action, viaDb = false) {
     if (!this.full || !action) return;
-    const seat = this.seats.findIndex((s) => s && !s.bot && s.uid === uid);
+    // a player who subbed out can still ask for their seat back
+    const seat = this.seats.findIndex((s) => s && s.uid === uid && (!s.bot || (s.away && action.type === '_subIn')));
     if (seat < 0) return;
     const n = action._n;
     if (n != null) {
@@ -102,6 +105,17 @@ export class Host {
   }
 
   async apply(seat, action, isLocal) {
+    if (action.type === '_subOut' || action.type === '_subIn') {
+      // a player hands their own seat to an expert bot (e.g. they have to leave), or takes it back
+      const s = this.seats[seat];
+      if (!this.full || !s) return;
+      if (action.type === '_subOut') { if (s.bot) return; this.seats[seat] = { ...s, bot: true, away: true, level: 'expert' }; }
+      else { if (!s.away) return; const { away, level, ...rest } = s; this.seats[seat] = { ...rest, bot: false }; }
+      this.syncBots();
+      await this.publish({ seats: true, clear: true });
+      this.scheduleBots();
+      return;
+    }
     if (action.type === '_pause' || action.type === '_resume') {
       // any player can pause or resume; while paused, bots, the turn timer and moves all wait
       if (!this.full) return;
@@ -131,7 +145,7 @@ export class Host {
       this.syncBots();
     } else {
       // bookkeeping the game doesn't own (a take-back restores an old snapshot, but these must never go backwards)
-      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats, botLevels: this.full.botLevels, _pause: this.full._pause };
+      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats, botLevels: this.full.botLevels, away: this.full.away, _pause: this.full._pause };
       try {
         this.game.act(this.full, seat, action);
         Object.assign(this.full, keep);
@@ -187,6 +201,7 @@ export class Host {
       const s = this.seats[seat];
       if (!s) return;
       this.seats[seat] = { ...s, bot: isBot };
+      if (!isBot) delete this.seats[seat].away;
       this.syncBots();
       await this.publish({ seats: true, clear: true });
       this.scheduleBots();

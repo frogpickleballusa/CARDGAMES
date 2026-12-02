@@ -18,9 +18,9 @@ const strip = (f) => { const c = clone({ ...f, prev: null, recaps: null }); dele
 // put the table back the way it was before the last move, keeping who hosts and how far the action log got
 function restore(f, seat) {
   const prev = f.prev;
-  const keep = { hostSeat: f.hostSeat, botSeats: f.botSeats, botLevels: f.botLevels, gid: f.gid, _lastAction: f._lastAction, k: f.lastEvent?.k || 0, recaps: f.recaps || [] };
+  const keep = { hostSeat: f.hostSeat, botSeats: f.botSeats, botLevels: f.botLevels, away: f.away, gid: f.gid, _lastAction: f._lastAction, k: f.lastEvent?.k || 0, recaps: f.recaps || [] };
   for (const key of Object.keys(f)) delete f[key];
-  Object.assign(f, prev, { hostSeat: keep.hostSeat, botSeats: keep.botSeats, botLevels: keep.botLevels, gid: keep.gid, _lastAction: keep._lastAction });
+  Object.assign(f, prev, { hostSeat: keep.hostSeat, botSeats: keep.botSeats, botLevels: keep.botLevels, away: keep.away, gid: keep.gid, _lastAction: keep._lastAction });
   // recaps of hands that the take-back reopens are dropped
   f.recaps = keep.recaps.filter((r) => r.hand < f.hand);
   f.lastEvent = { t: 'undo', seat, k: keep.k + 1 };
@@ -58,6 +58,7 @@ const game = {
     <p><b>Take-backs:</b> right after your own move you can ask to take it back, even after bots have played since (their moves are undone too). The host can undo their own move straight away; anyone else's request waits for the host to approve or deny it.</p>
     <p><b>Deal:</b> <i>Balanced</i> (the default) shuffles normally but throws out lopsided deals, so both teams start with a similar number of bombs, wild hearts and jokers. <i>Fully random</i> deals exactly as it comes.</p>
     <p><b>End of a hand:</b> the last play and everyone's leftover cards stay on show until the host deals the next hand. <b>Recap</b> replays any hand of the game with every hand face-up, for everyone.</p>
+    <p><b>Sub out:</b> if you have to leave mid-game, tap 🤖 <b>Sub me out</b>: an expert bot plays your seat until you tap ↩ <b>Take my seat back</b>.</p>
     <p><b>Pause:</b> anyone can pause the game for everyone (⏸ at the top); timers and bots wait until someone resumes.</p>
     <p><b>Turn timer</b> (if on): when your time runs out you pass automatically, or if you were leading, the lead moves to the next player. The opening lead of each hand is untimed; the timer starts once the first cards are played, and every turn after that is timed, including leading a new trick.</p>
     <p>Swipe sideways across your cards to flip them face down (swipe again to show them).</p>

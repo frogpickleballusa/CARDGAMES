@@ -171,7 +171,8 @@ export function render(root, ctx) {
   const team = (s) => s % 2;
   const playing = pub.phase === 'play';
   const paused = !!pub.undoReq;
-  const myTurn = playing && pub.turn === me && !paused;
+  const away = !!pub.away?.[me];   // I handed my seat to a bot for now
+  const myTurn = playing && pub.turn === me && !paused && !away;
   const hostSeat = pub.hostSeat ?? 0;
   const ended = pub.phase === 'done' || pub.phase === 'over';
   const holding = ended && active('handOver', 2600);
@@ -302,6 +303,14 @@ export function render(root, ctx) {
   if (tributeTurn) {
     controls = `<div class="gd-controls"><button class="btn primary" data-act="tribConfirm" disabled>${priv.payOpts ? 'Confirm tribute' : 'Confirm give-back'}</button><button class="btn ghost" data-act="tribClear">Clear</button></div>`;
   }
+  // sub out: hand my seat to an expert bot while I'm away, or take it back
+  if (away && !ended) {
+    status = '🤖 <b>An expert bot is playing your seat.</b> Tap “Take my seat back” whenever you return.';
+    setPart($('.gd-status'), status);
+    controls = '<div class="gd-controls"><button class="btn primary" data-act="subIn">↩ Take my seat back</button>' + (pub.recapHands?.length ? '<button class="btn ghost" data-act="recap">🎞 Past hands</button>' : '') + '</div>';
+  } else if (!ended && (playing || pub.phase === 'return') && !pub.out.includes(me) && !(pub.phase === 'return' && tributeTurn)) {
+    controls = controls.replace(/<\/div>$/, '<button class="btn ghost" data-act="subOut">🤖 Sub me out</button></div>');
+  }
   setPart($('.gd-controls-wrap'), controls);
 
   // ---------- my hand (selection is applied as classes afterwards, so tapping never rebuilds it) ----------
@@ -334,7 +343,8 @@ export function render(root, ctx) {
     if (pub.phase === 'return') cls = optMatch(id) || (retOK && retOK.has(id)) ? 'opt' : 'dim';
     return `<div class="gh-slot ${extra} ${d.c}" style="${d.s}">${card(id, L, { cls })}</div>`;
   };
-  setPart($('.gd-hand'), groups.map((g) => `<div class="grp">${sortIds(g).map(cardIn).join('')}</div>`).join('') + loose.map((id, k) => cardIn(id, k === 0 && groups.length ? 'after-grp' : '')).join(''));
+  if (away) setPart($('.gd-hand'), '');
+  else setPart($('.gd-hand'), groups.map((g) => `<div class="grp">${sortIds(g).map(cardIn).join('')}</div>`).join('') + loose.map((id, k) => cardIn(id, k === 0 && groups.length ? 'after-grp' : '')).join(''));
   $('.gd-hand').classList.toggle('my-turn', myTurn);
   applySelection(root);
 
@@ -425,6 +435,10 @@ export function render(root, ctx) {
     }
     else if (a === 'tribClear') { ui.tribSel = null; applySelection(root); }
     else if (a === 'askUndo' || a === 'approveUndo' || a === 'denyUndo') send({ type: a });
+    else if (a === 'subOut') {
+      if (confirm('Hand your seat to an expert bot? It plays your cards until you tap “Take my seat back”.')) { ui.sel = new Set(); ui.prePlay = null; ui.prePass = false; send({ type: '_subOut' }); }
+    }
+    else if (a === 'subIn') send({ type: '_subIn' });
     else if (a === 'clear') { ui.sel = new Set(); applySelection(root); }
     else if (a === 'group') { if (ui.sel.size < 2) return; const ids = [...ui.sel]; const gk = `h${P.hand}`; ui.groups[gk] = [...(ui.groups[gk] || []).map((g) => g.filter((x) => !ui.sel.has(x))).filter((g) => g.length), ids]; ui.sel = new Set(); render(root, ui.ctx); }
     else if (a === 'ungroup') {
