@@ -427,7 +427,14 @@ export function render(root, ctx) {
     else if (a === 'askUndo' || a === 'approveUndo' || a === 'denyUndo') send({ type: a });
     else if (a === 'clear') { ui.sel = new Set(); applySelection(root); }
     else if (a === 'group') { if (ui.sel.size < 2) return; const ids = [...ui.sel]; const gk = `h${P.hand}`; ui.groups[gk] = [...(ui.groups[gk] || []).map((g) => g.filter((x) => !ui.sel.has(x))).filter((g) => g.length), ids]; ui.sel = new Set(); render(root, ui.ctx); }
-    else if (a === 'ungroup') { const gk = `h${P.hand}`; ui.groups[gk] = ui.sel.size ? (ui.groups[gk] || []).filter((g) => !g.some((x) => ui.sel.has(x))) : []; ui.sel = new Set(); render(root, ui.ctx); }
+    else if (a === 'ungroup') {
+      // ungroup the groups touched by the selection (all groups if nothing is selected); only their cards are deselected
+      const gk = `h${P.hand}`, gs = ui.groups[gk] || [];
+      const hit = ui.sel.size ? gs.filter((g) => g.some((x) => ui.sel.has(x))) : gs;
+      ui.groups[gk] = gs.filter((g) => !hit.includes(g));
+      hit.flat().forEach((x) => ui.sel.delete(x));
+      render(root, ui.ctx);
+    }
     else if (a === 'sort') { ui.bySuit = !ui.bySuit; render(root, ui.ctx); }
     else if (a === 'next') send({ type: 'next' });
     else if (a === 'restart') send({ type: 'restart' });
