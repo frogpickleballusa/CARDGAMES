@@ -187,7 +187,9 @@ export function initSkinFx() {
 export function victoryFx(skin) {
   if (skin) mine = skin;
   if (reduce()) return;
-  const eff = effectNow();
+  winFx(effectNow());
+}
+function winFx(eff) {
   if (eff === 'eclipse') eclipse();
   else if (eff === 'vines') vines();
 }
@@ -196,12 +198,9 @@ export function victoryFx(skin) {
 export function previewFx(skinId, target) {
   const eff = EFFECT[skinId];
   if (!eff || reduce()) return;
-  const prev = document.body.dataset.skin;
-  document.body.dataset.skin = skinId;
   const cards = [...target.querySelectorAll(CARD)];
   if (eff === 'portal') portal(target, cards);
   else if (eff === 'ice') ice(target, cards);
   else if (eff === 'embers' || eff === 'ripple' || eff === 'stardust') cards.slice(-1).forEach((el) => ({ embers, ripple, stardust })[eff](el));
-  else victoryFx();
-  setTimeout(() => { document.body.dataset.skin = prev; }, 50);
+  else winFx(eff);
 }

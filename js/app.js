@@ -64,10 +64,9 @@ function rerender() {
 
 function render() {
   document.body.dataset.game = S.screen === 'game' ? S.gameId : '';
-  // the host's deck skin is used at the table; everywhere else, your own
   // at the table every player's cards are shown in their own deck (the game marks whose cards are whose);
   // anything that belongs to nobody stays plain
-  document.body.dataset.skin = S.screen === 'game' ? 'classic' : mySkin();
+  document.body.dataset.skin = 'classic'; // decks are only ever shown inside their own marked area, never page-wide
   if (S.screen === 'home') renderHome();
   else if (S.screen === 'prize') renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, onWallet });
   else if (S.screen === 'setup') renderSetup();

@@ -127,7 +127,7 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
       <h3 class="gw-h">My deck skins</h3>
       <div class="gw-progress"><div class="gw-bar"><i style="width:${pct}%"></i></div><span>${ownedN}/${collectible.length} collected · ${pct}%</span></div>
       <div class="gw-chips">${chips}</div>
-      <p class="muted sm">Tap a deck to see it up close. The host's deck is used for everyone at the table.</p>
+      <p class="muted sm">Tap a deck to see it up close. Everyone at the table sees your cards in the deck you equip.</p>
       <div class="gw-grid">${coll}</div>
       <h3 class="gw-h">Earn coins</h3>
       <ul class="gw-earn">
