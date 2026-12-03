@@ -212,7 +212,7 @@ legend('l-dream', 'Dreamscape', '#b79ce8', 'Floating islands and pastel clouds i
        '#3b2d5c', '#d6407a', '#ffffff', '0 0 9px rgba(183,156,232,.6)', 'clouds', spark='#fff6c9')
 
 # ---------------------------------------------------------------- Themed collections (painted backs from img/backs)
-for sid, name, c in (('c-seafoam', 'Seafoam', '#7fc8b8'), ('c-burgundy', 'Burgundy', '#7a1f2b'), ('c-iceblue', 'Ice Blue', '#9dbbe6'), ('c-neon', 'Neon Purple', '#8e24aa')):
+for sid, name, c in (('c-seafoam', 'Seafoam', '#7fc8b8'), ('c-burgundy', 'Burgundy', '#7a1f2b'), ('c-iceblue', 'Ice Blue', '#9dbbe6'), ('c-neon', 'Neon Purple', '#8e24aa'), ('c-cream', 'Cream', '#e9d8c4')):
     add(id=sid, name=name, rarity='common', color=c, desc='A clean solid-color deck.', face='#fffdf7', border=mix(c, '#ffffff', 0.25),
         ink='#1d1d1d', red='#d64545', back=c, edge='#ffffff')
 for sid, name, accent, desc in (('u-starfield', 'Starfield', '#c9b27a', 'Rows of silver stars on midnight blue.'),
@@ -269,16 +269,22 @@ legend('l-koi', 'Koi Pond', '#e8482a', 'Living koi swim across the back of every
        '#d4a640', {'A': '🐟', 'K': '🐉', 'Q': '🪷', 'J': '🎐'}, 'ripple', 'Each play sends a ripple across the pond',
        '#10283a', '#d63a2a', '#e2b64a', '0 0 9px rgba(232,72,42,.45)', 'lightshift', spark='#ffd76a')
 
+rare('r-forest', 'Forest Floor', '#5f7a3a', 'Toadstools, ferns and squirrels in a storybook woodland.', "<rect width='50' height='70' fill='#efe4c8'/>",
+     'linear-gradient(#fdfaf0, #f3ecd6)', "<g opacity='.14'><path d='M17 40q8-12 16 0z' fill='#b5432a'/><rect x='23' y='40' width='4' height='8' fill='#8a7a5a'/></g>", '#5f7a3a', ink='#2a2a14')
+epic('e-sugar', 'Sugar Glass', '#e7a6e8', 'Iridescent spun-sugar glass in pastel pink and lilac.',
+     'radial-gradient(ellipse at 25% 15%, rgba(255,200,240,.7), transparent 45%), radial-gradient(ellipse at 80% 80%, rgba(210,200,255,.7), transparent 50%), #fffafd', '#e7a6e8',
+     '#d9a6e0', {'A': '🍬', 'K': '🍭', 'Q': '🧁', 'J': '🍡'}, ink='#4a2a4a', red='#d6407a', edge='#ffffff', backfx='lightshift')
+
 # names that match the painted collections
 for s in SKINS:
     s['name'] = {'u-seigaiha': 'Ocean Waves', 'r-woodland': 'Woodland'}.get(s['id'], s['name'])
     if s['id'] == 'u-seigaiha': s['desc'] = 'Rolling seigaiha waves in deep sea blue.'
 # painted card backs: one image per deck in img/backs (paths are relative to css/skins.css)
-BACK_IMG = {f[:-5] for f in os.listdir(os.path.join(ROOT, 'img', 'backs')) if f.endswith('.webp')}
+BACK_IMG = {f[:-5] for f in os.listdir(os.path.join(ROOT, 'img', 'backs')) if f.endswith('.webp') and '-fish' not in f}
 for s in SKINS:
     if s['id'] in BACK_IMG:
         s['back'] = f"url('../img/backs/{s['id']}.webp') center / cover no-repeat, {s['color']}"
-        if s.get('backfx'): s['backfx'] = 'sheen'
+        if s.get('backfx'): s['backfx'] = 'koiswim' if s['id'] == 'l-koi' else 'sheen'
 ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary']
 SKINS.sort(key=lambda s: ORDER.index(s['rarity']))
 
@@ -338,6 +344,7 @@ BACKFX = {
     'bubbles': ("inset: 0; background: radial-gradient(circle, rgba(191,247,255,.7) 0 1.4px, transparent 2px) 0 0 / 14px 22px, radial-gradient(circle, rgba(191,247,255,.5) 0 1px, transparent 1.6px) 7px 9px / 18px 26px; animation: skRise 6s linear infinite;", ''),
     'fireflies': ("inset: 0; background: radial-gradient(circle, rgba(246,229,141,.9) 0 1.2px, transparent 2.5px) 3px 4px / 17px 21px, radial-gradient(circle, rgba(246,229,141,.7) 0 1px, transparent 2px) 11px 13px / 23px 19px; animation: skFireflies 3.4s ease-in-out infinite alternate;", ''),
     'frost': ("inset: 0; background: linear-gradient(120deg, transparent 35%, rgba(255,255,255,.75) 47%, transparent 58%) 0 0 / 300% 100%; animation: skShimmer 5s ease-in-out infinite;", ''),
+    'koiswim': ("inset: 0; background: url('../img/backs/l-koi-fish.webp') 50% 49.5% / 92% auto no-repeat; animation: skSpin 36s linear infinite;", ''),
     'sheen': ("inset: 0; background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.45) 48%, transparent 58%) 0 0 / 300% 100%; animation: skShimmer 6s ease-in-out infinite;", ''),
     'clouds': ("inset: 0; background: radial-gradient(ellipse 30% 9% at 50% 50%, rgba(255,250,255,.85), transparent 70%) 0 30% / 60px 100% repeat-x, radial-gradient(ellipse 25% 7% at 50% 50%, rgba(255,250,255,.6), transparent 70%) 0 78% / 46px 100% repeat-x; animation: skDrift 14s linear infinite;", ''),
 }
@@ -365,7 +372,7 @@ css += [
 open(os.path.join(ROOT, 'css', 'skins.css'), 'w').write('\n'.join(css) + '\n')
 
 # ---------------------------------------------------------------- JS catalog
-ICON = {'l-koi': '🐟', 'c-seafoam': '🌊', 'c-burgundy': '🍷', 'c-iceblue': '🧊', 'c-neon': '🟪', 'u-starfield': '✨', 'u-ivy': '🍃', 'u-fleur': '⚜️', 'u-snow': '❄️', 'u-circuit': '🔌', 'r-royalcourt': '🏰', 'r-wintervillage': '🏘️', 'c-crimson': '🟥', 'c-midnight': '🌑', 'c-sage': '🌿', 'c-lavender': '💜', 'c-ocean': '🟦', 'c-peach': '🍑', 'c-matcha': '🍵',
+ICON = {'l-koi': '🐟', 'c-cream': '🍦', 'r-forest': '🍄', 'e-sugar': '🍬', 'c-seafoam': '🌊', 'c-burgundy': '🍷', 'c-iceblue': '🧊', 'c-neon': '🟪', 'u-starfield': '✨', 'u-ivy': '🍃', 'u-fleur': '⚜️', 'u-snow': '❄️', 'u-circuit': '🔌', 'r-royalcourt': '🏰', 'r-wintervillage': '🏘️', 'c-crimson': '🟥', 'c-midnight': '🌑', 'c-sage': '🌿', 'c-lavender': '💜', 'c-ocean': '🟦', 'c-peach': '🍑', 'c-matcha': '🍵',
         'c-rose': '🌷', 'c-espresso': '☕', 'c-ivory': '🤍', 'c-butter': '🧈', 'c-slate': '🩶',
         'u-checker': '♟️', 'u-waves': '〰️', 'u-blossom': '🌸', 'u-argyle': '🔷', 'u-terrazzo': '🪨', 'u-deco': '🎷', 'u-seigaiha': '🎐', 'u-gingham': '🧺', 'u-topo': '🗺️',
         'r-koi': '🎏', 'r-woodland': '🍄', 'r-moonlit': '🌙', 'r-deepsea': '🐙', 'r-strawberry': '🍓', 'r-wildwest': '🌵', 'r-retro': '🌆', 'r-porcelain': '🏺'}

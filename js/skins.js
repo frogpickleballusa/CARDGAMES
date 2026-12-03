@@ -22,7 +22,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#A52D3D",
   "emoji": "🟥",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -31,7 +31,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#171C2B",
   "emoji": "🌑",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -40,7 +40,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#94A68C",
   "emoji": "🌿",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -49,7 +49,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#B5A1D5",
   "emoji": "💜",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -58,7 +58,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#426DAB",
   "emoji": "🟦",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -67,7 +67,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#EAB39D",
   "emoji": "🍑",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -76,7 +76,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#82934F",
   "emoji": "🍵",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -85,7 +85,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#D9A1B1",
   "emoji": "🌷",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -94,7 +94,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#594035",
   "emoji": "☕",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -103,7 +103,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#E7DFCC",
   "emoji": "🤍",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -112,7 +112,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#E8D487",
   "emoji": "🧈",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -121,7 +121,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#687987",
   "emoji": "🩶",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -130,7 +130,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#7fc8b8",
   "emoji": "🌊",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -139,7 +139,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#7a1f2b",
   "emoji": "🍷",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -148,7 +148,7 @@ export const SKINS = [
   "rarity": "common",
   "color": "#9dbbe6",
   "emoji": "🧊",
-  "weight": 2625,
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -157,7 +157,16 @@ export const SKINS = [
   "rarity": "common",
   "color": "#8e24aa",
   "emoji": "🟪",
-  "weight": 2625,
+  "weight": 2471,
+  "desc": "A clean solid-color deck."
+ },
+ {
+  "id": "c-cream",
+  "name": "Cream",
+  "rarity": "common",
+  "color": "#e9d8c4",
+  "emoji": "🍦",
+  "weight": 2471,
   "desc": "A clean solid-color deck."
  },
  {
@@ -292,7 +301,7 @@ export const SKINS = [
   "rarity": "rare",
   "color": "#e8735a",
   "emoji": "🎏",
-  "weight": 1176,
+  "weight": 1069,
   "desc": "Koi, lotus and rippling water in navy and coral."
  },
  {
@@ -301,7 +310,7 @@ export const SKINS = [
   "rarity": "rare",
   "color": "#4f7a43",
   "emoji": "🍄",
-  "weight": 1176,
+  "weight": 1069,
   "desc": "Ferns, toadstools and fireflies in a mossy forest."
  },
  {
@@ -310,7 +319,7 @@ export const SKINS = [
   "rarity": "rare",
   "color": "#7f8fbf",
   "emoji": "🌙",
-  "weight": 1176,
+  "weight": 1069,
   "desc": "A crescent moon and silver constellations at midnight."
  },
  {
@@ -319,7 +328,7 @@ export const SKINS = [
   "rarity": "rare",
   "color": "#1f7a8c",
   "emoji": "🐙",
-  "weight": 1176,
+  "weight": 1069,
   "desc": "Curling tentacles, seashells and bubbles in the deep."
  },
  {
@@ -328,7 +337,7 @@ export const SKINS = [
   "rarity": "rare",
   "color": "#f08ca6",
   "emoji": "🍓",
-  "weight": 1176,
+  "weight": 1069,
   "desc": "Pastel pink, whipped cream and the cutest strawberries."
  },
  {
@@ -337,7 +346,7 @@ export const SKINS = [
   "rarity": "rare",
   "color": "#c2672e",
   "emoji": "🌵",
-  "weight": 1176,
+  "weight": 1069,
   "desc": "A desert sunset, mesas and a lone saguaro."
  },
  {
@@ -346,7 +355,7 @@ export const SKINS = [
   "rarity": "rare",
   "color": "#c2359b",
   "emoji": "🌆",
-  "weight": 1176,
+  "weight": 1069,
   "desc": "A synthwave sunset over neon-grid mountains."
  },
  {
@@ -355,7 +364,7 @@ export const SKINS = [
   "rarity": "rare",
   "color": "#2747a0",
   "emoji": "🏺",
-  "weight": 1176,
+  "weight": 1069,
   "desc": "Cobalt florals painted on ivory porcelain."
  },
  {
@@ -364,7 +373,7 @@ export const SKINS = [
   "rarity": "rare",
   "color": "#b8862f",
   "emoji": "🏰",
-  "weight": 1176,
+  "weight": 1069,
   "desc": "A golden castle and a lion crest under royal banners."
  },
  {
@@ -373,8 +382,17 @@ export const SKINS = [
   "rarity": "rare",
   "color": "#4a78c2",
   "emoji": "🏘️",
-  "weight": 1176,
+  "weight": 1069,
   "desc": "Snowy cottages and a stone bridge under a full moon."
+ },
+ {
+  "id": "r-forest",
+  "name": "Forest Floor",
+  "rarity": "rare",
+  "color": "#5f7a3a",
+  "emoji": "🍄",
+  "weight": 1069,
+  "desc": "Toadstools, ferns and squirrels in a storybook woodland."
  },
  {
   "id": "e-prismatic",
@@ -382,7 +400,7 @@ export const SKINS = [
   "rarity": "epic",
   "color": "#b9a6ff",
   "emoji": "💎",
-  "weight": 420,
+  "weight": 382,
   "desc": "An iridescent holographic finish with rainbow foil."
  },
  {
@@ -391,7 +409,7 @@ export const SKINS = [
   "rarity": "epic",
   "color": "#7a3fa0",
   "emoji": "🌹",
-  "weight": 420,
+  "weight": 382,
   "desc": "Cathedral-window glass in jewel tones with lead lines."
  },
  {
@@ -400,7 +418,7 @@ export const SKINS = [
   "rarity": "epic",
   "color": "#c9a227",
   "emoji": "🏺",
-  "weight": 420,
+  "weight": 382,
   "desc": "Ivory ceramic and black stone mended with glowing gold."
  },
  {
@@ -409,7 +427,7 @@ export const SKINS = [
   "rarity": "epic",
   "color": "#2bb39a",
   "emoji": "🌌",
-  "weight": 420,
+  "weight": 382,
   "desc": "Northern lights flowing over a deep blue night."
  },
  {
@@ -418,7 +436,7 @@ export const SKINS = [
   "rarity": "epic",
   "color": "#19c3e6",
   "emoji": "🔋",
-  "weight": 420,
+  "weight": 382,
   "desc": "Circuit traces, neon cyan nodes and robot royalty."
  },
  {
@@ -427,7 +445,7 @@ export const SKINS = [
   "rarity": "epic",
   "color": "#c7c2e8",
   "emoji": "🐚",
-  "weight": 420,
+  "weight": 382,
   "desc": "A pearlescent surface with soft pastel reflections."
  },
  {
@@ -436,7 +454,7 @@ export const SKINS = [
   "rarity": "epic",
   "color": "#a8743a",
   "emoji": "⚙️",
-  "weight": 420,
+  "weight": 382,
   "desc": "Bronze gears and Victorian brass, slowly turning."
  },
  {
@@ -445,7 +463,7 @@ export const SKINS = [
   "rarity": "epic",
   "color": "#e0952a",
   "emoji": "🍂",
-  "weight": 420,
+  "weight": 382,
   "desc": "Autumn leaves and blossoms sealed in glowing amber."
  },
  {
@@ -454,7 +472,7 @@ export const SKINS = [
   "rarity": "epic",
   "color": "#b3203a",
   "emoji": "💍",
-  "weight": 420,
+  "weight": 382,
   "desc": "Rubies, sapphires and emeralds set in gilded filigree."
  },
  {
@@ -463,8 +481,17 @@ export const SKINS = [
   "rarity": "epic",
   "color": "#8fa8e8",
   "emoji": "💠",
-  "weight": 420,
+  "weight": 382,
   "desc": "A faceted ice crystal that catches every color of light."
+ },
+ {
+  "id": "e-sugar",
+  "name": "Sugar Glass",
+  "rarity": "epic",
+  "color": "#e7a6e8",
+  "emoji": "🍬",
+  "weight": 382,
+  "desc": "Iridescent spun-sugar glass in pastel pink and lilac."
  },
  {
   "id": "l-horizon",

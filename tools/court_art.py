@@ -251,6 +251,7 @@ THEMES = {
     'l-monarch':   theme('#2a1a4a', '#6a1a3a', '#2a2a7a', '#d4a640', '#f2c94c', '#d62a4a', 'crown', 'crownemb', hair='#d9a54a', tiara='sun', flower='#ffe08a'),
     'l-singularity': theme('#140f26', '#2a1450', '#e04fd8', '#e04fd8', '#7ff3ff', '#ff6fd8', 'ring', 'vortex', hair='#2b1a44', visor=True, flower='#7ff3ff'),
     'l-koi':       theme('#e6f4f6', '#c4301f', '#1f4f7a', '#d4a640', '#f2c14e', '#ff7a3a', 'crown', 'koi', hair='#2a1d1d', tiara='shell', flower='#ffc0cf'),
+    'e-sugar':     theme('#fff0fa', '#d98ad8', '#a9c8ff', '#d9a6e0', '#f5d0f0', '#ff9ad5', 'crown', 'gem', hair='#c97aa8', tiara='halo', flower='#ffc8e8'),
     'l-dream':     theme('#f6efff', '#b79ce8', '#ffc8e3', '#b79ce8', '#f2c14e', '#ffb3d9', 'star', 'moon', hair='#f2b7d6', tiara='halo', flower='#ffd6ec'),
 }
 
