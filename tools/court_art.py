@@ -201,6 +201,11 @@ def _emblem_body(kind, t):
         'trident': f"<path d='M20 33V15M14 15v-2.5c0 3 2 4.5 6 4.5s6-1.5 6-4.5V15M14 12.5l-1.3 2M14 12.5l1.3 2M26 12.5l-1.3 2M26 12.5l1.3 2M20 11l-1.3 2.2M20 11l1.3 2.2' stroke='{m}' stroke-width='1.5' fill='none' stroke-linecap='round'/><path d='M16 28q4 2 8 0' stroke='{gem}' stroke-width='1' fill='none'/>",
         'tree': f"<path d='M19 33V24c-3-1-5-3-5-3M21 33V24c3-1 5-3 5-3' stroke='#6b4a2a' stroke-width='1.8' fill='none' stroke-linecap='round'/><circle cx='20' cy='18' r='6.5' fill='{c1}'/><circle cx='14.6' cy='21' r='4' fill='{c1}'/><circle cx='25.4' cy='21' r='4' fill='{c1}'/><path d='M14 33q6-3 12 0' stroke='{m}' stroke-width='1' fill='none'/><circle cx='17' cy='17' r='.7' fill='{m}'/><circle cx='23' cy='19' r='.7' fill='{m}'/>",
         'snow': ''.join(f"<g transform='rotate({a} 20 22)'><path d='M20 12v20M20 15.5l-2.4-2.4M20 15.5l2.4-2.4M20 28.5l-2.4 2.4M20 28.5l2.4 2.4' stroke='{c1}' stroke-width='1.3' fill='none' stroke-linecap='round'/></g>" for a in (0, 60, 120)) + f"<circle cx='20' cy='22' r='1.6' fill='{gem}'/>",
+        'leaf': f"<path d='M20 33C12 29 11 19 20 11C29 19 28 29 20 33Z' fill='{c1}' stroke='{m}' stroke-width='.8'/><path d='M20 13V33' stroke='{m}' stroke-width='.8'/>" + ''.join(f"<path d='M20 {y}l{d * 5} -3' stroke='{m}' stroke-width='.6'/>" for y in (18, 22, 26, 30) for d in (-1, 1)),
+        'ruby': f"<path d='M20 11l6 11-6 11-6-11z' fill='{gem}'/><path d='M20 11l-2 11 2 11 2-11z' fill='#fff' opacity='.3'/><path d='M14 22h12' stroke='#fff' stroke-width='.5' opacity='.7'/>" + ''.join(f"<circle cx='{x}' cy='{y}' r='1.3' fill='{c}' stroke='{m}' stroke-width='.4'/>" for x, y, c in ((11, 22, '#2e5fd6'), (29, 22, '#2e5fd6'), (20, 9, '#2a9d5c'), (20, 35, '#2a9d5c'))),
+        'crystal': ''.join(f"<path d='M20 22L{20 + 11 * __import__('math').cos(a * 0.5236):.2f} {22 + 11 * __import__('math').sin(a * 0.5236):.2f}L{20 + 4 * __import__('math').cos(a * 0.5236 + .26):.2f} {22 + 4 * __import__('math').sin(a * 0.5236 + .26):.2f}Z' fill='{('#9fb4f5', '#6f86d9', '#c7aef5')[a % 3]}' stroke='#3f4f9c' stroke-width='.35'/>" for a in range(12)),
+        'crownemb': f"<path d='M11 28L11 17L15.5 22L20 13L24.5 22L29 17L29 28Z' fill='url(#mt)' stroke='{shade(m, -.4)}' stroke-width='.5'/><rect x='11' y='28' width='18' height='3' rx='1' fill='url(#mt)'/><circle cx='20' cy='25' r='1.6' fill='{gem}'/><circle cx='14.5' cy='26' r='1' fill='#2e5fd6'/><circle cx='25.5' cy='26' r='1' fill='#2e5fd6'/>",
+        'vortex': f"<circle cx='20' cy='22' r='10' fill='#0b0816'/>" + ''.join(f"<ellipse cx='20' cy='22' rx='{r}' ry='{r * .36}' fill='none' stroke='{c}' stroke-width='1.1' transform='rotate(-20 20 22)'/>" for r, c in ((12, '#e04fd8'), (9.5, '#7ff3ff'), (7, '#ff9ae8'))) + "<circle cx='20' cy='22' r='4.6' fill='#000'/>",
         'moon': f"<path d='M24 12.5a9.5 9.5 0 1 0 0 19a11 11 0 0 1 0 -19z' fill='{m}'/><path d='M22 30h9a3 3 0 0 0 -1 -6a4 4 0 0 0 -7 1a2.6 2.6 0 0 0 -1 5z' fill='#fff' opacity='.95'/><path d='M28 15l.6 1.3 1.3.6-1.3.6-.6 1.3-.6-1.3-1.3-.6 1.3-.6z' fill='#fff'/>",
     }
     return E[kind]
@@ -237,6 +242,11 @@ THEMES = {
     'l-atlantis':  theme('#e2f6f7', '#1a7f8c', '#22b8c4', '#22b8c4', '#f2c14e', '#ff9ad5', 'trident', 'trident', hair='#2a5c6b', tiara='shell', flower='#ff9ad5'),
     'l-worldtree': theme('#eef6e4', '#2f7a4a', '#6fd18a', '#2f9e5b', '#e8c15a', '#f6e58d', 'leaf', 'tree', hair='#6b4a2a', flower='#f6a6c4'),
     'l-zero':      theme('#eef8ff', '#3f7fb0', '#8fd3ff', '#9fb7c9', '#6fb8e6', '#8fd3ff', 'ice', 'snow', skin='#f3e6e2', hair='#e9f2f8', flower='#cfe9ff'),
+    'e-amber':     theme('#fff3dc', '#a0521a', '#e0952a', '#c98a2a', '#f2c14e', '#f0a830', 'leaf', 'leaf', hair='#7a3e12', flower='#ffd27a'),
+    'e-jewels':    theme('#fbefe6', '#8c1d2b', '#1f3f8c', '#c9a24a', '#e8c15a', '#d62a4a', 'crown', 'ruby', hair='#3b2418', flower='#d62a4a'),
+    'e-frozen':    theme('#eef3ff', '#5a6fc0', '#a9b8f0', '#9aa6c8', '#c9d6ff', '#e0d0ff', 'ice', 'crystal', skin='#f3e6e2', hair='#dfe6f5', flower='#e0d0ff'),
+    'l-monarch':   theme('#2a1a4a', '#6a1a3a', '#2a2a7a', '#d4a640', '#f2c94c', '#d62a4a', 'crown', 'crownemb', hair='#d9a54a', tiara='sun', flower='#ffe08a'),
+    'l-singularity': theme('#140f26', '#2a1450', '#e04fd8', '#e04fd8', '#7ff3ff', '#ff6fd8', 'ring', 'vortex', hair='#2b1a44', visor=True, flower='#7ff3ff'),
     'l-dream':     theme('#f6efff', '#b79ce8', '#ffc8e3', '#b79ce8', '#f2c14e', '#ffb3d9', 'star', 'moon', hair='#f2b7d6', tiara='halo', flower='#ffd6ec'),
 }
 

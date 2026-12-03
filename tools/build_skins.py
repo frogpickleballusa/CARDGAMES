@@ -211,6 +211,52 @@ legend('l-dream', 'Dreamscape', '#b79ce8', 'Floating islands and pastel clouds i
        '#b79ce8', {'A': '🌙', 'K': '🦄', 'Q': '🧚', 'J': '☁️'}, 'stardust', 'Played cards leave a trail of stardust',
        '#3b2d5c', '#d6407a', '#ffffff', '0 0 9px rgba(183,156,232,.6)', 'clouds', spark='#fff6c9')
 
+# ---------------------------------------------------------------- Themed collections (painted backs from img/backs)
+for sid, name, c in (('c-seafoam', 'Seafoam', '#7fc8b8'), ('c-burgundy', 'Burgundy', '#7a1f2b'), ('c-iceblue', 'Ice Blue', '#9dbbe6'), ('c-neon', 'Neon Purple', '#8e24aa')):
+    add(id=sid, name=name, rarity='common', color=c, desc='A clean solid-color deck.', face='#fffdf7', border=mix(c, '#ffffff', 0.25),
+        ink='#1d1d1d', red='#d64545', back=c, edge='#ffffff')
+for sid, name, accent, desc in (('u-starfield', 'Starfield', '#c9b27a', 'Rows of silver stars on midnight blue.'),
+                                ('u-ivy', 'Ivy', '#3f6b35', 'Climbing ivy on cream parchment.'),
+                                ('u-fleur', 'Fleur-de-lis', '#c9a24a', 'Gold fleurs-de-lis on royal burgundy.'),
+                                ('u-snow', 'Snowflakes', '#2f5d9b', 'White snowflakes on winter blue.'),
+                                ('u-circuit', 'Circuit Grid', '#19c3e6', 'Neon circuit traces on black.')):
+    add(id=sid, name=name, rarity='uncommon', color=accent, desc=desc, face='#fffdf7', border=accent, inline=mix(accent, '#ffffff', 0.55),
+        ink='#1d1d1d', red='#d64545', back=accent, edge='#ffffff')
+rare('r-royalcourt', 'Royal Court', '#b8862f', 'A golden castle and a lion crest under royal banners.', "<rect width='50' height='70' fill='#1b1f4a'/>",
+     'linear-gradient(#fffaf0, #f6ecd6)', "<g opacity='.14' fill='#8c1d2b'><path d='M15 40l3-10 7 6 7-6 3 10z'/><rect x='15' y='41' width='20' height='3'/></g>", '#b8862f', ink='#2a1d12')
+rare('r-wintervillage', 'Winter Village', '#4a78c2', 'Snowy cottages and a stone bridge under a full moon.', "<rect width='50' height='70' fill='#1a2f5a'/>",
+     'linear-gradient(#f8fbff, #e8f0fb)', "<g opacity='.14' stroke='#4a78c2' stroke-width='1.3'>" + ''.join(f"<path d='M25 23v24' transform='rotate({a} 25 35)'/>" for a in (0, 60, 120)) + "</g>", '#4a78c2', ink='#14244a')
+epic('e-amber', 'Amber Resin', '#e0952a', 'Autumn leaves and blossoms sealed in glowing amber.',
+     'radial-gradient(ellipse at 30% 20%, rgba(255,214,140,.55), transparent 50%), linear-gradient(#fffaf0, #fbeed6)', '#c8761c',
+     '#c98a2a', {'A': '🍂', 'K': '🦁', 'Q': '🌼', 'J': '🍁'}, ink='#3a2408', red='#b3361f', edge='#f2c46a', backfx='lightshift')
+epic('e-jewels', 'Crown Jewels', '#b3203a', 'Rubies, sapphires and emeralds set in gilded filigree.',
+     'radial-gradient(ellipse at 50% 0, rgba(179,32,58,.12), transparent 55%), linear-gradient(#fffaf2, #f7ead8)', '#7a1424',
+     '#c9a24a', {'A': '💍', 'K': '👑', 'Q': '💎', 'J': '🗡️'}, ink='#2a1018', red='#b3203a', edge='#f2d27a', backfx='lightshift')
+epic('e-frozen', 'Frozen Crystal', '#8fa8e8', 'A faceted ice crystal that catches every color of light.',
+     'linear-gradient(150deg, rgba(220,230,255,.8), transparent 45%), linear-gradient(#f7f9ff, #e6ecfb)', '#5a6fc0',
+     '#9aa6c8', {'A': '💠', 'K': '🧊', 'Q': '❄️', 'J': '🔷'}, ink='#1e2850', red='#c93b6b', edge='#ffffff', backfx='lightshift')
+legend('l-monarch', 'Divine Monarch', '#e8b93a', 'A crowned monarch in a halo of gold, flanked by lions. Played cards leave a shower of gold.',
+       'radial-gradient(ellipse at 50% -10%, rgba(232,185,58,.3), transparent 60%), linear-gradient(#fffaf0, #f5e8cc)', '#2a1a4a',
+       '#d4a640', {'A': '👑', 'K': '🦁', 'Q': '👸', 'J': '⚜️'}, 'stardust', 'Played cards leave a shower of gold',
+       '#2a1a3a', '#b3203a', '#f2d27a', '0 0 9px rgba(232,185,58,.55)', 'lightshift', spark='#ffe08a')
+legend('l-singularity', 'Singularity', '#e04fd8', 'A black hole swirling in neon pink and cyan. Your cards are pulled out of the void when dealt.',
+       'radial-gradient(ellipse at 50% 120%, rgba(224,79,216,.25), transparent 60%), linear-gradient(#17112a, #0b0816)', '#0b0816',
+       '#e04fd8', {'A': '🌀', 'K': '🪐', 'Q': '💫', 'J': '☄️'}, 'portal', 'Cards are pulled out of the void when dealt',
+       '#f2d0ff', '#ff6fa8', '#e04fd8', '0 0 9px rgba(224,79,216,.55)', 'pulse', spark='#7ff3ff')
+
+# names that match the painted collections
+for s in SKINS:
+    s['name'] = {'u-seigaiha': 'Ocean Waves', 'r-woodland': 'Woodland'}.get(s['id'], s['name'])
+    if s['id'] == 'u-seigaiha': s['desc'] = 'Rolling seigaiha waves in deep sea blue.'
+# painted card backs: one image per deck in img/backs (paths are relative to css/skins.css)
+BACK_IMG = {f[:-5] for f in os.listdir(os.path.join(ROOT, 'img', 'backs')) if f.endswith('.webp')}
+for s in SKINS:
+    if s['id'] in BACK_IMG:
+        s['back'] = f"url('../img/backs/{s['id']}.webp') center / cover no-repeat, {s['color']}"
+        if s.get('backfx'): s['backfx'] = 'sheen'
+ORDER = ['common', 'uncommon', 'rare', 'epic', 'legendary']
+SKINS.sort(key=lambda s: ORDER.index(s['rarity']))
+
 # ---------------------------------------------------------------- odds: 50 / 30 / 14 / 5 / 1 by rarity
 SHARE = {'common': 50, 'uncommon': 30, 'rare': 14, 'epic': 5, 'legendary': 1}
 COUNT = {r: sum(1 for s in SKINS if s['rarity'] == r) for r in SHARE}
@@ -267,6 +313,7 @@ BACKFX = {
     'bubbles': ("inset: 0; background: radial-gradient(circle, rgba(191,247,255,.7) 0 1.4px, transparent 2px) 0 0 / 14px 22px, radial-gradient(circle, rgba(191,247,255,.5) 0 1px, transparent 1.6px) 7px 9px / 18px 26px; animation: skRise 6s linear infinite;", ''),
     'fireflies': ("inset: 0; background: radial-gradient(circle, rgba(246,229,141,.9) 0 1.2px, transparent 2.5px) 3px 4px / 17px 21px, radial-gradient(circle, rgba(246,229,141,.7) 0 1px, transparent 2px) 11px 13px / 23px 19px; animation: skFireflies 3.4s ease-in-out infinite alternate;", ''),
     'frost': ("inset: 0; background: linear-gradient(120deg, transparent 35%, rgba(255,255,255,.75) 47%, transparent 58%) 0 0 / 300% 100%; animation: skShimmer 5s ease-in-out infinite;", ''),
+    'sheen': ("inset: 0; background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.45) 48%, transparent 58%) 0 0 / 300% 100%; animation: skShimmer 6s ease-in-out infinite;", ''),
     'clouds': ("inset: 0; background: radial-gradient(ellipse 30% 9% at 50% 50%, rgba(255,250,255,.85), transparent 70%) 0 30% / 60px 100% repeat-x, radial-gradient(ellipse 25% 7% at 50% 50%, rgba(255,250,255,.6), transparent 70%) 0 78% / 46px 100% repeat-x; animation: skDrift 14s linear infinite;", ''),
 }
 for s in SKINS:
@@ -293,7 +340,7 @@ css += [
 open(os.path.join(ROOT, 'css', 'skins.css'), 'w').write('\n'.join(css) + '\n')
 
 # ---------------------------------------------------------------- JS catalog
-ICON = {'c-crimson': '🟥', 'c-midnight': '🌑', 'c-sage': '🌿', 'c-lavender': '💜', 'c-ocean': '🟦', 'c-peach': '🍑', 'c-matcha': '🍵',
+ICON = {'c-seafoam': '🌊', 'c-burgundy': '🍷', 'c-iceblue': '🧊', 'c-neon': '🟪', 'u-starfield': '✨', 'u-ivy': '🍃', 'u-fleur': '⚜️', 'u-snow': '❄️', 'u-circuit': '🔌', 'r-royalcourt': '🏰', 'r-wintervillage': '🏘️', 'c-crimson': '🟥', 'c-midnight': '🌑', 'c-sage': '🌿', 'c-lavender': '💜', 'c-ocean': '🟦', 'c-peach': '🍑', 'c-matcha': '🍵',
         'c-rose': '🌷', 'c-espresso': '☕', 'c-ivory': '🤍', 'c-butter': '🧈', 'c-slate': '🩶',
         'u-checker': '♟️', 'u-waves': '〰️', 'u-blossom': '🌸', 'u-argyle': '🔷', 'u-terrazzo': '🪨', 'u-deco': '🎷', 'u-seigaiha': '🎐', 'u-gingham': '🧺', 'u-topo': '🗺️',
         'r-koi': '🎏', 'r-woodland': '🍄', 'r-moonlit': '🌙', 'r-deepsea': '🐙', 'r-strawberry': '🍓', 'r-wildwest': '🌵', 'r-retro': '🌆', 'r-porcelain': '🏺'}
