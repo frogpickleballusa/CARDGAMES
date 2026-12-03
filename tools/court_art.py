@@ -206,6 +206,9 @@ def _emblem_body(kind, t):
         'crystal': ''.join(f"<path d='M20 22L{20 + 11 * __import__('math').cos(a * 0.5236):.2f} {22 + 11 * __import__('math').sin(a * 0.5236):.2f}L{20 + 4 * __import__('math').cos(a * 0.5236 + .26):.2f} {22 + 4 * __import__('math').sin(a * 0.5236 + .26):.2f}Z' fill='{('#9fb4f5', '#6f86d9', '#c7aef5')[a % 3]}' stroke='#3f4f9c' stroke-width='.35'/>" for a in range(12)),
         'crownemb': f"<path d='M11 28L11 17L15.5 22L20 13L24.5 22L29 17L29 28Z' fill='url(#mt)' stroke='{shade(m, -.4)}' stroke-width='.5'/><rect x='11' y='28' width='18' height='3' rx='1' fill='url(#mt)'/><circle cx='20' cy='25' r='1.6' fill='{gem}'/><circle cx='14.5' cy='26' r='1' fill='#2e5fd6'/><circle cx='25.5' cy='26' r='1' fill='#2e5fd6'/>",
         'vortex': f"<circle cx='20' cy='22' r='10' fill='#0b0816'/>" + ''.join(f"<ellipse cx='20' cy='22' rx='{r}' ry='{r * .36}' fill='none' stroke='{c}' stroke-width='1.1' transform='rotate(-20 20 22)'/>" for r, c in ((12, '#e04fd8'), (9.5, '#7ff3ff'), (7, '#ff9ae8'))) + "<circle cx='20' cy='22' r='4.6' fill='#000'/>",
+        'koi': f"<circle cx='20' cy='22' r='11' fill='#1f5f80'/>" + ''.join(
+            f"<g transform='rotate({ang} 20 22) translate(20 15.5) scale(.95)'><path d='M-7 0L-11 -3Q-10 0 -11 3Z' fill='{fin}'/><path d='M7 0C6 -2.4 2.4 -3 -1.6 -2.5C-4.6 -2 -6.6 -1 -7.4 0C-6.6 1 -4.6 2 -1.6 2.5C2.4 3 6 2.4 7 0Z' fill='{body}'/><path d='M4.6 -1.6C3 -2.4 1 -1.6 .4 0C1 1.4 3.2 1.8 4.4 .8Z' fill='{spot}'/><circle cx='5' cy='-1' r='.4' fill='#111'/></g>"
+            for ang, body, spot, fin in ((0, '#fffaf2', '#e8482a', '#fff2e6'), (180, '#f2a91a', '#ffd76a', '#ffcf5a'))) + f"<circle cx='20' cy='22' r='11' fill='none' stroke='{m}' stroke-width='.7'/>",
         'moon': f"<path d='M24 12.5a9.5 9.5 0 1 0 0 19a11 11 0 0 1 0 -19z' fill='{m}'/><path d='M22 30h9a3 3 0 0 0 -1 -6a4 4 0 0 0 -7 1a2.6 2.6 0 0 0 -1 5z' fill='#fff' opacity='.95'/><path d='M28 15l.6 1.3 1.3.6-1.3.6-.6 1.3-.6-1.3-1.3-.6 1.3-.6z' fill='#fff'/>",
     }
     return E[kind]
@@ -247,6 +250,7 @@ THEMES = {
     'e-frozen':    theme('#eef3ff', '#5a6fc0', '#a9b8f0', '#9aa6c8', '#c9d6ff', '#e0d0ff', 'ice', 'crystal', skin='#f3e6e2', hair='#dfe6f5', flower='#e0d0ff'),
     'l-monarch':   theme('#2a1a4a', '#6a1a3a', '#2a2a7a', '#d4a640', '#f2c94c', '#d62a4a', 'crown', 'crownemb', hair='#d9a54a', tiara='sun', flower='#ffe08a'),
     'l-singularity': theme('#140f26', '#2a1450', '#e04fd8', '#e04fd8', '#7ff3ff', '#ff6fd8', 'ring', 'vortex', hair='#2b1a44', visor=True, flower='#7ff3ff'),
+    'l-koi':       theme('#e6f4f6', '#c4301f', '#1f4f7a', '#d4a640', '#f2c14e', '#ff7a3a', 'crown', 'koi', hair='#2a1d1d', tiara='shell', flower='#ffc0cf'),
     'l-dream':     theme('#f6efff', '#b79ce8', '#ffc8e3', '#b79ce8', '#f2c14e', '#ffb3d9', 'star', 'moon', hair='#f2b7d6', tiara='halo', flower='#ffd6ec'),
 }
 

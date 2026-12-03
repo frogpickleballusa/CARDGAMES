@@ -244,6 +244,31 @@ legend('l-singularity', 'Singularity', '#e04fd8', 'A black hole swirling in neon
        '#e04fd8', {'A': '🌀', 'K': '🪐', 'Q': '💫', 'J': '☄️'}, 'portal', 'Cards are pulled out of the void when dealt',
        '#f2d0ff', '#ff6fa8', '#e04fd8', '0 0 9px rgba(224,79,216,.55)', 'pulse', spark='#7ff3ff')
 
+def _koi(kid, body, patches, fin):
+    return (f"<g id='{kid}'><path d='M-7 0L-11.5 -3.4Q-10.2 0 -11.5 3.4Z' fill='{fin}' opacity='.9'><animateTransform attributeName='transform' type='rotate' values='-18 -7 0;18 -7 0;-18 -7 0' dur='.9s' repeatCount='indefinite'/></path>"
+            f"<ellipse cx='0' cy='-2.9' rx='1.6' ry='.8' fill='{fin}' opacity='.8' transform='rotate(-30 0 -2.9)'/><ellipse cx='0' cy='2.9' rx='1.6' ry='.8' fill='{fin}' opacity='.8' transform='rotate(30 0 2.9)'/>"
+            f"<path d='M7 0C6 -2.4 2.4 -3 -1.6 -2.5C-4.6 -2 -6.6 -1 -7.4 0C-6.6 1 -4.6 2 -1.6 2.5C2.4 3 6 2.4 7 0Z' fill='{body}'/>{patches}"
+            "<circle cx='5' cy='-1' r='.35' fill='#111'/><circle cx='5' cy='1' r='.35' fill='#111'/></g>")
+KOI_SVG = ("<defs><radialGradient id='w' cx='50%' cy='45%' r='75%'><stop offset='0' stop-color='#1f6f8b'/><stop offset='.6' stop-color='#123f63'/><stop offset='1' stop-color='#081c33'/></radialGradient>"
+           + _koi('k1', '#fffaf2', "<path d='M4.6 -1.6C3 -2.4 1 -1.6 .4 0C1 1.4 3.2 1.8 4.4 .8Z' fill='#e8482a'/><path d='M-1 -2.2C-3 -1.6 -4 .2 -2.6 1.4C-1 2 .2 .4 -1 -2.2Z' fill='#e8482a'/>", '#fff2e6')
+           + _koi('k2', '#f2a91a', "<path d='M5 -1.4C3.6 -2.2 2 -1.6 1.6 0C2 1.4 3.6 1.8 4.8 .8Z' fill='#ffd76a'/><path d='M-3 -1.8L-1 -2.2-2 1.8z' fill='#ffd76a' opacity='.7'/>", '#ffcf5a')
+           + _koi('k3', '#ffffff', "<circle cx='2' cy='-1' r='.9' fill='#1b1b22'/><circle cx='-2.6' cy='.8' r='1' fill='#1b1b22'/><path d='M4.8 -1.2C3.8 -1.8 2.8 -1.2 3 0C3.4 1 4.6 1.2 5.2 .4Z' fill='#e8482a'/>", '#f4f4f4')
+           + "</defs><rect width='50' height='70' fill='url(#w)'/>"
+           + ''.join(f"<ellipse cx='{x}' cy='{y}' rx='{r}' ry='{r * .55}' fill='none' stroke='#9fe3ee' stroke-width='.35' opacity='0'><animate attributeName='rx' values='{r * .3};{r}' dur='{d}s' begin='{b}s' repeatCount='indefinite'/><animate attributeName='ry' values='{r * .17};{r * .55}' dur='{d}s' begin='{b}s' repeatCount='indefinite'/><animate attributeName='opacity' values='.7;0' dur='{d}s' begin='{b}s' repeatCount='indefinite'/></ellipse>" for x, y, r, d, b in ((14, 22, 8, 4, 0), (36, 48, 9, 5, 1.6), (30, 16, 6, 3.6, 2.4)))
+           + "<g opacity='.95'><circle cx='6' cy='8' r='6.2' fill='#2f7a4f'/><path d='M6 8L12.4 5.6L11.6 9.6Z' fill='#123f63'/><circle cx='45' cy='63' r='6.6' fill='#2f7a4f'/><path d='M45 63L38.6 60.6L39.4 64.6Z' fill='#123f63'/><circle cx='44' cy='12' r='3.6' fill='#3d8f5c'/><path d='M44 12L47.6 10L47.4 13Z' fill='#123f63'/></g>"
+           + "".join(f"<g transform='translate({x} {y}) scale({k})'>" + ''.join(f"<ellipse cx='0' cy='-2.6' rx='1.3' ry='2.8' fill='{c}' transform='rotate({a})'/>" for a, c in ((0, '#ffd1dc'), (60, '#ffc0cf'), (120, '#ffd1dc'), (180, '#ffc0cf'), (240, '#ffd1dc'), (300, '#ffc0cf'))) + "<circle r='1.2' fill='#ffd76a'/></g>" for x, y, k in ((8, 9, .85), (43, 62, .9)))
+           + ''.join(f"<g><animateMotion dur='{d}s' repeatCount='indefinite' rotate='auto' path='{pth}'/><use href='#{kid}' transform='scale(1.2)'/></g>" for kid, d, pth in (
+               ('k1', 16, 'M12 56C2 40 12 14 25 14C40 15 47 38 38 54C30 64 18 64 12 56Z'),
+               ('k2', 12, 'M35 16C44 26 41 43 30 43C17 42 11 27 19 18C25 11 30 11 35 16Z'),
+               ('k3', 19, 'M25 62C10 61 8 50 15 42C24 33 41 36 41 49C41 58 34 63 25 62Z')))
+           + "<rect x='1.6' y='1.6' width='46.8' height='66.8' rx='3.4' fill='none' stroke='#e2b64a' stroke-width='1.3'/><rect x='3.4' y='3.4' width='43.2' height='63.2' rx='2.4' fill='none' stroke='#e2b64a' stroke-width='.4' opacity='.8'/>"
+           + ''.join(f"<path d='M{x} {y}l2 -2 2 2 -2 2z' fill='#e2b64a'/>" for x, y in ((23, 1.6), (23, 68.4))))
+legend('l-koi', 'Koi Pond', '#e8482a', 'Living koi swim across the back of every card. Each play sends a ripple across the pond.',
+       'radial-gradient(ellipse at 50% 120%, rgba(31,111,139,.25), transparent 55%), linear-gradient(#f6fbfb, #e2f1f2)',
+       f"{url(svg(KOI_SVG))} center / cover no-repeat, #123f63",
+       '#d4a640', {'A': '🐟', 'K': '🐉', 'Q': '🪷', 'J': '🎐'}, 'ripple', 'Each play sends a ripple across the pond',
+       '#10283a', '#d63a2a', '#e2b64a', '0 0 9px rgba(232,72,42,.45)', 'lightshift', spark='#ffd76a')
+
 # names that match the painted collections
 for s in SKINS:
     s['name'] = {'u-seigaiha': 'Ocean Waves', 'r-woodland': 'Woodland'}.get(s['id'], s['name'])
@@ -340,7 +365,7 @@ css += [
 open(os.path.join(ROOT, 'css', 'skins.css'), 'w').write('\n'.join(css) + '\n')
 
 # ---------------------------------------------------------------- JS catalog
-ICON = {'c-seafoam': '🌊', 'c-burgundy': '🍷', 'c-iceblue': '🧊', 'c-neon': '🟪', 'u-starfield': '✨', 'u-ivy': '🍃', 'u-fleur': '⚜️', 'u-snow': '❄️', 'u-circuit': '🔌', 'r-royalcourt': '🏰', 'r-wintervillage': '🏘️', 'c-crimson': '🟥', 'c-midnight': '🌑', 'c-sage': '🌿', 'c-lavender': '💜', 'c-ocean': '🟦', 'c-peach': '🍑', 'c-matcha': '🍵',
+ICON = {'l-koi': '🐟', 'c-seafoam': '🌊', 'c-burgundy': '🍷', 'c-iceblue': '🧊', 'c-neon': '🟪', 'u-starfield': '✨', 'u-ivy': '🍃', 'u-fleur': '⚜️', 'u-snow': '❄️', 'u-circuit': '🔌', 'r-royalcourt': '🏰', 'r-wintervillage': '🏘️', 'c-crimson': '🟥', 'c-midnight': '🌑', 'c-sage': '🌿', 'c-lavender': '💜', 'c-ocean': '🟦', 'c-peach': '🍑', 'c-matcha': '🍵',
         'c-rose': '🌷', 'c-espresso': '☕', 'c-ivory': '🤍', 'c-butter': '🧈', 'c-slate': '🩶',
         'u-checker': '♟️', 'u-waves': '〰️', 'u-blossom': '🌸', 'u-argyle': '🔷', 'u-terrazzo': '🪨', 'u-deco': '🎷', 'u-seigaiha': '🎐', 'u-gingham': '🧺', 'u-topo': '🗺️',
         'r-koi': '🎏', 'r-woodland': '🍄', 'r-moonlit': '🌙', 'r-deepsea': '🐙', 'r-strawberry': '🍓', 'r-wildwest': '🌵', 'r-retro': '🌆', 'r-porcelain': '🏺'}

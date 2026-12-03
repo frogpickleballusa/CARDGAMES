@@ -472,7 +472,7 @@ export const SKINS = [
   "rarity": "legendary",
   "color": "#d4a640",
   "emoji": "🕳️",
-  "weight": 93,
+  "weight": 84,
   "desc": "A black hole ringed by gold, with orbiting stars. Your cards emerge from a cosmic portal when dealt.",
   "effect": "portal",
   "effectName": "Cards come out of a cosmic portal when dealt"
@@ -483,7 +483,7 @@ export const SKINS = [
   "rarity": "legendary",
   "color": "#d6402b",
   "emoji": "🔥",
-  "weight": 93,
+  "weight": 84,
   "desc": "A phoenix in flowing flame and molten gold. Played cards burst into embers.",
   "effect": "embers",
   "effectName": "Played cards burst into embers"
@@ -494,7 +494,7 @@ export const SKINS = [
   "rarity": "legendary",
   "color": "#e8c15a",
   "emoji": "🌑",
-  "weight": 93,
+  "weight": 84,
   "desc": "A turning sun and moon in engraved gold. Winning brings a total eclipse.",
   "effect": "eclipse",
   "effectName": "A total eclipse when you win"
@@ -505,7 +505,7 @@ export const SKINS = [
   "rarity": "legendary",
   "color": "#22b8c4",
   "emoji": "🔱",
-  "weight": 93,
+  "weight": 84,
   "desc": "A sunken kingdom of glowing sea life and silver columns. Every play sends out a ripple.",
   "effect": "ripple",
   "effectName": "A ripple of water follows each played card"
@@ -516,7 +516,7 @@ export const SKINS = [
   "rarity": "legendary",
   "color": "#2f9e5b",
   "emoji": "🌳",
-  "weight": 93,
+  "weight": 84,
   "desc": "An ancient tree with glowing roots and fireflies. Vines grow when you win.",
   "effect": "vines",
   "effectName": "Vines grow when you win"
@@ -527,7 +527,7 @@ export const SKINS = [
   "rarity": "legendary",
   "color": "#8fd3ff",
   "emoji": "❄️",
-  "weight": 93,
+  "weight": 84,
   "desc": "Crystalline ice and platinum frost. Your cards form out of ice when dealt.",
   "effect": "ice",
   "effectName": "Cards form out of ice crystals when dealt"
@@ -538,7 +538,7 @@ export const SKINS = [
   "rarity": "legendary",
   "color": "#b79ce8",
   "emoji": "🌙",
-  "weight": 93,
+  "weight": 84,
   "desc": "Floating islands and pastel clouds in a lavender sky. Played cards leave stardust.",
   "effect": "stardust",
   "effectName": "Played cards leave a trail of stardust"
@@ -549,7 +549,7 @@ export const SKINS = [
   "rarity": "legendary",
   "color": "#e8b93a",
   "emoji": "👑",
-  "weight": 93,
+  "weight": 84,
   "desc": "A crowned monarch in a halo of gold, flanked by lions. Played cards leave a shower of gold.",
   "effect": "stardust",
   "effectName": "Played cards leave a shower of gold"
@@ -560,9 +560,20 @@ export const SKINS = [
   "rarity": "legendary",
   "color": "#e04fd8",
   "emoji": "🌀",
-  "weight": 93,
+  "weight": 84,
   "desc": "A black hole swirling in neon pink and cyan. Your cards are pulled out of the void when dealt.",
   "effect": "portal",
   "effectName": "Cards are pulled out of the void when dealt"
+ },
+ {
+  "id": "l-koi",
+  "name": "Koi Pond",
+  "rarity": "legendary",
+  "color": "#e8482a",
+  "emoji": "🐟",
+  "weight": 84,
+  "desc": "Living koi swim across the back of every card. Each play sends a ripple across the pond.",
+  "effect": "ripple",
+  "effectName": "Each play sends a ripple across the pond"
  }
 ];
