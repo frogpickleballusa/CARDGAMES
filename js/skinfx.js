@@ -7,7 +7,8 @@
 //   Eternal Eclipse— a total eclipse when you win
 //   World Tree     — vines grow when you win
 import { SKINS } from './skins.js';
-import { playFx, winScene, hasPlay, hasWin } from './skinanim.js';
+import { playFx, winScene, hasPlay, hasWin, preloadScene } from './skinanim.js';
+export { preloadScene };
 
 const EFFECT = Object.fromEntries(SKINS.filter((s) => s.effect).map((s) => [s.id, s.effect]));
 const HANDS = '.hand, .gd-hand, .np-hand, .lit-hand, .tk-hand';

@@ -8,7 +8,7 @@ import { HAT, BEE } from './games/napoleon-ui.js';
 import { Host } from './host.js';
 import { renderPrize, skinById } from './gacha.js';
 import { coinSVG, coinBurst } from './coin.js';
-import { initSkinFx, victoryFx } from './skinfx.js';
+import { initSkinFx, victoryFx, preloadScene } from './skinfx.js';
 import { esc, cardHTML } from './cards.js';
 import { PIG, LAMB } from './games/gongzhu-ui.js';
 import { fishSVG, PALETTE } from './games/literature-ui.js';
@@ -625,6 +625,7 @@ function renderGame() {
     root = document.getElementById('game-root');
   }
   if (!S.pub) { root.innerHTML = '<p class="center muted">Loading game…</p>'; return; }
+  preloadScene(mySkin());
   // tell the host which deck this player uses, so everyone sees their cards in it
   if (!S.host && S.mode === 'online' && S.pub._skins && S.mySeat != null && S.pub._skins[S.mySeat] !== mySkin() && S.skinSent !== S.pub._gid + mySkin()) {
     S.skinSent = S.pub._gid + mySkin();

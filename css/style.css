@@ -1398,7 +1398,29 @@ body[data-game="napoleon"] .top { background: rgba(11,17,38,.92); border-bottom:
 .ska-p svg { width: 100%; height: 100%; display: block; overflow: visible; }
 .ska-ring { position: absolute; width: 60px; height: 60px; border-radius: 50%; border: 2px solid; pointer-events: none; }
 .ska-win { position: fixed; inset: 0; z-index: 95; overflow: hidden; cursor: pointer; }
-.ska-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ska-title { position: absolute; left: 0; right: 0; bottom: 14%; text-align: center; font: 700 clamp(2.4rem, 11vw, 4rem) 'Fredoka', sans-serif; letter-spacing: .14em; text-transform: uppercase;
+.ska-win { background: #000; }
+.ska-blur { position: absolute; inset: -40px; background: center / cover no-repeat; filter: blur(28px) brightness(.55) saturate(1.2); }
+/* the painting: covers a tall phone screen; on wide screens it is shown whole over its own blurred copy */
+.ska-stage { position: absolute; left: 50%; top: 50%; width: max(100vw, calc(100vh / var(--ar))); aspect-ratio: 1 / var(--ar); overflow: hidden; }
+@media (min-aspect-ratio: 3/4) { .ska-stage { width: min(100vw, calc(100vh / var(--ar))); box-shadow: 0 0 80px rgba(0,0,0,.8); } }
+.ska-art { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+.ska-glow { position: absolute; transform: translate(-50%,-50%); mix-blend-mode: screen; pointer-events: none; }
+.ska-rays2 { position: absolute; transform: translate(-50%,-50%); border-radius: 50%; mix-blend-mode: screen; pointer-events: none;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 55%, transparent) 0 4deg, transparent 4deg 15deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 9%, #000 12%, transparent 58%); mask: radial-gradient(circle, transparent 0 9%, #000 12%, transparent 58%); }
+.ska-spin { position: absolute; transform: translate(-50%,-50%); border-radius: 50%; background-repeat: no-repeat;
+  -webkit-mask: radial-gradient(circle closest-side, #000 72%, transparent 100%); mask: radial-gradient(circle closest-side, #000 72%, transparent 100%); }
+.ska-fish { position: absolute; transform: translate(-50%,-50%); background: center / contain no-repeat; }
+.ska-caustics { position: absolute; inset: 0; mix-blend-mode: soft-light; opacity: .75; pointer-events: none;
+  background: repeating-radial-gradient(circle at 30% 40%, transparent 0 18px, color-mix(in srgb, var(--cc) 70%, transparent) 21px, transparent 26px),
+              repeating-radial-gradient(circle at 70% 60%, transparent 0 24px, color-mix(in srgb, var(--cc) 55%, transparent) 27px, transparent 33px); }
+.ska-fill { position: absolute; inset: 0; pointer-events: none; }
+.ska-tw { position: absolute; filter: drop-shadow(0 0 6px #fff); }
+.ska-tw svg { width: 100%; height: auto; display: block; }
+.ska-cloud { position: absolute; aspect-ratio: 3 / 1; border-radius: 50%; background: radial-gradient(ellipse, rgba(255,255,255,.75), rgba(255,240,250,.3) 55%, transparent 72%); filter: blur(6px); }
+.ska-sweep { position: absolute; top: -20%; bottom: -20%; left: 0; width: 45%; pointer-events: none; mix-blend-mode: screen;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,.45), transparent); }
+.ska-vig { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(0,0,0,.55)); }
+.ska-title { position: absolute; left: 0; right: 0; bottom: 12%; z-index: 2; text-align: center; font: 700 clamp(2.4rem, 11vw, 4rem) 'Fredoka', sans-serif; letter-spacing: .14em; text-transform: uppercase;
   color: #fff; text-shadow: 0 0 24px rgba(255,255,255,.55), 0 3px 10px rgba(0,0,0,.6); pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .ska-win, .ska-p, .ska-ring { display: none; } }
