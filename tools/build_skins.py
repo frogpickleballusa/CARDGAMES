@@ -253,7 +253,6 @@ css.append(f"{sk(EPIC)} {F}::before {{ content: ''; position: absolute; inset: 0
 css.append(f"{sk(LEG)} {F}::before {{ content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.65) 48%, rgba(255,255,255,.2) 52%, transparent 62%) 0 0 / 300% 100%; background-position: 150% 0; animation: skShimmer 4.5s ease-in-out infinite; }}")
 css.append(f"{sk(LEG)} :is(.card, .gcard) .cs::before {{ animation: skBob 2.4s ease-in-out infinite; }}")
 css.append(f"{sk(LEG)} :is(.card[data-c^='A'], .card[data-c^='K'], .card[data-c^='Q'], .card[data-c^='J']:not(.joker), .gcard[data-id$='14'], .gcard[data-id$='13'], .gcard[data-id$='12'], .gcard[data-id$='11']):not(.back) .cs::after {{ content: '✦'; position: absolute; right: 62%; bottom: 70%; font-size: calc(var(--w) * .2); color: var(--sk-spark, #fff); text-shadow: 0 0 4px var(--sk-spark, #fff); animation: skTwinkle 2.6s ease-in-out infinite; }}")
-css.append(f"{sk(LEG)} {F} {{ animation: skEdge 3.2s ease-in-out infinite; }}")
 # animated back layers
 BACKFX = {
     'holoshift': ("background: inherit; background-size: 100% 100%, 300% 300%; animation: skHoloShift 10s linear infinite; inset: 0;", ''),
@@ -277,9 +276,9 @@ for s in SKINS:
     css.append(f'[data-skin="{s["id"]}"] .card.back::before {{ content: ""; position: absolute; pointer-events: none; {rule} }}')
 css += [
     '@keyframes skShimmer { 0%, 45% { background-position: 150% 0; } 100% { background-position: -50% 0; } }',
-    '@keyframes skBob { 50% { transform: translateY(-2px) rotate(-5deg) scale(1.06); } }',
+    '@keyframes skBob { 50% { transform: translateY(-1.5px); } }',
     '@keyframes skTwinkle { 0%, 100% { opacity: 0; transform: scale(.4); } 45% { opacity: 1; transform: scale(1.1) rotate(25deg); } 60% { opacity: 0; } }',
-    '@keyframes skEdge { 50% { box-shadow: 0 2px 5px rgba(0,0,0,.35), inset 0 0 0 1.5px var(--sk-inline, transparent), var(--sk-glow, 0 0 0 transparent), 0 0 0 1.5px var(--sk-border); } }',
+    '@keyframes skEdge { 50% { box-shadow: 0 2px 5px rgba(0,0,0,.35), inset 0 0 0 1.5px var(--sk-inline, transparent), var(--sk-glow, 0 0 0 transparent); filter: brightness(1.06); } }',
     '@keyframes skHoloShift { to { background-position: 0 0, 300% 0; } }',
     '@keyframes skLightShift { from { transform: translate(-10%, -6%); } to { transform: translate(18%, 30%); } }',
     '@keyframes skPulse { 50% { opacity: .35; } }',
