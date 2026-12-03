@@ -65,7 +65,9 @@ function rerender() {
 function render() {
   document.body.dataset.game = S.screen === 'game' ? S.gameId : '';
   // the host's deck skin is used at the table; everywhere else, your own
-  document.body.dataset.skin = (S.screen === 'game' && S.pub?._skin) || mySkin();
+  // at the table every player's cards are shown in their own deck (the game marks whose cards are whose);
+  // anything that belongs to nobody stays plain
+  document.body.dataset.skin = S.screen === 'game' ? 'classic' : mySkin();
   if (S.screen === 'home') renderHome();
   else if (S.screen === 'prize') renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, onWallet });
   else if (S.screen === 'setup') renderSetup();
@@ -146,7 +148,7 @@ async function checkCoins(tries = 0) {
   const p = S.pub;
   if (!p?._standings || !p._gid || S.mySeat == null || S.mySeat < 0) return;
   // legendary decks: a victory effect when you win (Eternal Eclipse, World Tree)
-  if (p._standings[S.mySeat] === 1 && !celebrated.has(p._gid)) { celebrated.add(p._gid); setTimeout(victoryFx, 1800); }
+  if (p._standings[S.mySeat] === 1 && !celebrated.has(p._gid)) { celebrated.add(p._gid); setTimeout(() => victoryFx(mySkin()), 1800); }
   const key = `${S.code || 'practice'}:${p._gid}`;
   if (claimed.has(key)) return;
   claimed.add(key);
@@ -624,6 +626,11 @@ function renderGame() {
     root = document.getElementById('game-root');
   }
   if (!S.pub) { root.innerHTML = '<p class="center muted">Loading game…</p>'; return; }
+  // tell the host which deck this player uses, so everyone sees their cards in it
+  if (!S.host && S.mode === 'online' && S.pub._skins && S.mySeat != null && S.pub._skins[S.mySeat] !== mySkin() && S.skinSent !== S.pub._gid + mySkin()) {
+    S.skinSent = S.pub._gid + mySkin();
+    send({ type: '_skin', skin: mySkin() });
+  }
   g.render(root, { pub: S.pub, priv: S.priv, mySeat: S.mySeat, send, isHost: S.isHost, seats: S.seats, recaps: loadRecaps });
   renderPause();
   checkCoins();

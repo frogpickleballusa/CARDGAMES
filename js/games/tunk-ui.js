@@ -1,5 +1,5 @@
 // Tunk UI — a smoky jazz-lounge table with flying cards and a big "TUNK!" stamp.
-import { cardHTML, backHTML, esc } from '../cards.js';
+import { cardHTML, backHTML, esc, skinAttr } from '../cards.js';
 import { fx, mark, active, flyBetween, popAt } from '../fx.js';
 import { applyHandHide } from '../handhide.js';
 import { total, discardKind, pickable } from './tunk-rules.js';
@@ -59,11 +59,11 @@ function runQueue(root, me) {
     if (e.t === 'discard') {
       const from = e.seat === me && ui.rects[e.cards[0]] ? ui.rects[e.cards[0]] : seatEl(e.seat);
       const html = `<div class="fly-fan">${e.cards.map((c) => cardHTML(c, { small: true })).join('')}</div>`;
-      later(() => flyBetween(from, pile, html, { duration: 650, arc: -40 }));
+      later(() => flyBetween(from, pile, html, { duration: 650, arc: -40, skin: ui.pub?._skins?.[e.seat] }));
     } else if (e.t === 'draw') {
       const from = e.card ? pile : deck;
       const html = e.card ? cardHTML(e.card, { small: true }) : backHTML({ small: true });
-      later(() => flyBetween(from, seatEl(e.seat), html, { duration: 650, arc: -50 }), 150);
+      later(() => flyBetween(from, seatEl(e.seat), html, { duration: 650, arc: -50, skin: ui.pub?._skins?.[e.seat] }), 150);
     } else if (e.t === 'stamp') {
       const target = e.seat != null ? seatEl(e.seat) : root.querySelector('.tk-table');
       later(() => popAt(target, `<div class="stamp">${e.text}</div>`, {
@@ -93,6 +93,7 @@ function runQueue(root, me) {
 export function render(root, ctx) {
   const { pub, priv, mySeat, send, isHost, seats } = ctx;
   const me = mySeat ?? 0;
+  ui.pub = pub;
   const names = pub.names;
   const hand = priv?.hand || [];
   ui.ctx = ctx;
@@ -132,9 +133,9 @@ export function render(root, ctx) {
       <div class="tk-pcards stacked">${guessing ? `<div class="pc-slot pc-top mystery">${backHTML()}<span class="q">?</span></div>` : ''}${prevCards.map((c, i) => {
         const isTop = i === prevCards.length - 1;
         const rv = fx('reveal', 'a-flipin', 700);
-        return `<div class="pc-slot ${isTop ? 'pc-top' : 'pc-under'} ${prevCards.length === 1 && pub.prevGroup.seat == null ? rv.c : ''}" style="${prevCards.length === 1 && pub.prevGroup.seat == null ? rv.s : ''}">${cardHTML(c, { cls: picks.has(c) ? 'pickable' : myDraw ? 'dim' : '', attrs: picks.has(c) ? `data-draw="pile" data-card="${c}"` : '' })}${isTop && prevCards.length > 1 ? '<span class="top-tag">top</span>' : ''}</div>`;
+        return `<div${skinAttr(pub, pub.prevGroup?.seat)} class="pc-slot ${isTop ? 'pc-top' : 'pc-under'} ${prevCards.length === 1 && pub.prevGroup.seat == null ? rv.c : ''}" style="${prevCards.length === 1 && pub.prevGroup.seat == null ? rv.s : ''}">${cardHTML(c, { cls: picks.has(c) ? 'pickable' : myDraw ? 'dim' : '', attrs: picks.has(c) ? `data-draw="pile" data-card="${c}"` : '' })}${isTop && prevCards.length > 1 ? '<span class="top-tag">top</span>' : ''}</div>`;
       }).join('') || (guessing ? '' : '<span class="muted sm">—</span>')}</div>
-      ${pub.curGroup ? `<div class="just"><span class="muted sm">${pub.curGroup.seat === me ? 'You' : esc(names[pub.curGroup.seat])} just discarded</span><div class="row">${pub.curGroup.cards.map((c) => cardHTML(c, { small: true })).join('')}</div></div>` : ''}
+      ${pub.curGroup ? `<div class="just"><span class="muted sm">${pub.curGroup.seat === me ? 'You' : esc(names[pub.curGroup.seat])} just discarded</span><div class="row"${skinAttr(pub, pub.curGroup.seat)}>${pub.curGroup.cards.map((c) => cardHTML(c, { small: true })).join('')}</div></div>` : ''}
     </div>
   </div>`;
 
@@ -232,7 +233,7 @@ export function render(root, ctx) {
     <div class="tk-me ${myTurn ? 'turn' : ''}" data-seat="${me}"><span class="tk-av">${esc(initials(names[me]))}</span><div><b>${esc(names[me])}</b> <span class="muted">· ${pub.scores[me]} pts</span></div>
       ${showGuesses && pub.guesses[me] ? `<span class="guess-chip">🎯 ${rankTxt(pub.guesses[me])}</span>` : ''}<div class="tk-total"><small>Your hand · ${hand.length} card${hand.length === 1 ? '' : 's'}</small><b>${myTotal}</b></div></div>
     ${controls}
-    <div class="hand tk-hand">${handHTML}</div>`;
+    <div class="hand tk-hand"${skinAttr(pub, me)}>${handHTML}</div>`;
   const host = root.querySelector('.tk-modal-host');
   if (host._html !== modal) { host.innerHTML = modal; host._html = modal; }
   runQueue(root, me);

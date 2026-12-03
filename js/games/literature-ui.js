@@ -1,5 +1,5 @@
 // Literature UI — a cozy library, with tropical fish (it's Go Fish's clever cousin).
-import { SUIT_SYM, SUIT_NAME, suitOf, rankOf, cardHTML, cardLabel, esc, RANKS } from '../cards.js';
+import { SUIT_SYM, SUIT_NAME, suitOf, rankOf, cardHTML, cardLabel, esc, RANKS, skinAttr } from '../cards.js';
 import { fx, mark, flyBetween, popAt } from '../fx.js';
 import { applyHandHide } from '../handhide.js';
 
@@ -78,7 +78,7 @@ function runQueue(root, me) {
     if (e.t === 'fly') {
       const from = root.querySelector(`[data-seat="${e.from}"]`);
       const to = e.to === me ? (root.querySelector(`[data-book="${setOf(e.card)}"]`) || root.querySelector('.lit-hand')) : root.querySelector(`[data-seat="${e.to}"]`);
-      later(() => flyBetween(from, to, cardHTML(e.card, { small: true }), { duration: 850, arc: -70 }), 0);
+      later(() => flyBetween(from, to, cardHTML(e.card, { small: true }), { duration: 850, arc: -70, skin: ui.pub?._skins?.[e.from] }), 0);
       later(() => popAt(to, '<span class="got-it">Got it!</span>', { duration: 1200, offsetY: -24 }), 650);
     } else if (e.t === 'gofish') {
       const tile = root.querySelector(`[data-seat="${e.seat}"]`);
@@ -113,6 +113,7 @@ function runQueue(root, me) {
 export function render(root, ctx) {
   const { pub, priv, mySeat, send, isHost, seats } = ctx;
   const me = mySeat ?? 0;
+  ui.pub = pub;
   const n = pub.n;
   const names = pub.names;
   const hand = priv?.hand || [];
@@ -233,7 +234,7 @@ export function render(root, ctx) {
     <div class="readers n${n}">${order.map(seatTile).join('')}</div>
     ${status ? `<div class="lit-status">${status}</div>` : ''}
     ${panel}
-    <div class="lit-hand">${handHTML}</div>
+    <div class="lit-hand"${skinAttr(pub, me)}>${handHTML}</div>
     <details class="ledger" ${ui.logOpen ? 'open' : ''}><summary data-log="1">📖 Library ledger (${pub.log.length})</summary><ul>${logHTML}</ul></details>
     ${modal}
   </div>`;

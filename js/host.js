@@ -117,6 +117,13 @@ export class Host {
       this.scheduleBots();
       return;
     }
+    if (action.type === '_skin') {
+      // each player's own deck skin (their cards are shown in it for everyone)
+      if (!this.full || typeof action.skin !== 'string' || !/^[a-z]-[a-z0-9]+$|^classic$/.test(action.skin)) return;
+      (this.full._skins ||= {})[seat] = action.skin;
+      await this.publish({});
+      return;
+    }
     if (action.type === '_pause' || action.type === '_resume') {
       // any player can pause or resume; while paused, bots, the turn timer and moves all wait
       if (!this.full) return;
@@ -139,15 +146,15 @@ export class Host {
     }
     if (action.type === 'restart') {
       if (seat !== this.mySeat) return;
-      const last = this.full?._lastAction || 0, seq = this.full?._seq || 0, nonce = this.full?._nonce || {};
+      const last = this.full?._lastAction || 0, seq = this.full?._seq || 0, nonce = this.full?._nonce || {}, skins = this.full?._skins;
       this.full = this.game.init(this.cfg, this.seats.length, this.names());
-      this.full._lastAction = last; this.full._seq = seq; this.full._nonce = nonce;
+      this.full._lastAction = last; this.full._seq = seq; this.full._nonce = nonce; this.full._skins = skins;
       this.full._gid = Date.now().toString(36);
       this.full.hostSeat = this.mySeat;
       this.syncBots();
     } else {
       // bookkeeping the game doesn't own (a take-back restores an old snapshot, but these must never go backwards)
-      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats, botLevels: this.full.botLevels, away: this.full.away, _pause: this.full._pause, _gid: this.full._gid };
+      const keep = { _seq: this.full._seq, _nonce: this.full._nonce, _lastAction: this.full._lastAction, botSeats: this.full.botSeats, botLevels: this.full.botLevels, away: this.full.away, _pause: this.full._pause, _gid: this.full._gid, _skins: this.full._skins };
       try {
         this.game.act(this.full, seat, action);
         Object.assign(this.full, keep);
@@ -210,6 +217,11 @@ export class Host {
     });
   }
 
+  // The deck skin of every seat: the host's own, what each player told us, plain for bots.
+  seatSkins() {
+    return this.seats.map((s, i) => (!s || (s.bot && !s.away) ? 'classic' : i === this.mySeat ? (this.skin || 'classic') : (this.full?._skins?.[i] || 'classic')));
+  }
+
   // Show the new state on this device right away, then save it in the background.
   // Saves run one at a time in order; if several pile up, only the newest state is written
   // (it contains everything), so a slow connection never holds up the game.
@@ -217,7 +229,7 @@ export class Host {
     // every published state gets a number, so devices can ignore anything older that arrives late
     const seq = quiet ? (this.full._seq || 0) : (this.full._seq = (this.full._seq || 0) + 1);
     const pub = { ...this.game.publicView(this.full), _seq: seq, _pause: this.full._pause || null,
-      _skin: this.skin || 'classic', _gid: this.full._gid || null,
+      _skin: this.skin || 'classic', _skins: this.seatSkins(), _gid: this.full._gid || null,
       _standings: this.game.standings ? this.game.standings(this.full) : null };
     delete pub._nonce;
     if (!quiet) this.onView?.(pub, this.game.privateView(this.full, this.mySeat), this.seats);

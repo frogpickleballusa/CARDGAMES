@@ -1,5 +1,5 @@
 // Gongzhu UI — cute animated table: flying cards, a pig for Q♠, a lamb for J♦.
-import { suitOf, rankOf, rankVal, cardHTML, cardLabel, esc } from '../cards.js';
+import { suitOf, rankOf, rankVal, cardHTML, cardLabel, esc, skinAttr } from '../cards.js';
 import { fx, mark, active, flyBetween, popAt } from '../fx.js';
 import { applyHandHide } from '../handhide.js';
 import { RULES_HTML } from './gongzhu.js';
@@ -194,7 +194,7 @@ export function render(root, ctx) {
     const pa = fx('play' + p.card, 'a-in', 450);
     const sw = sweeping ? fx('sweep', 'a-sweep', 600, 850) : { c: '', s: '' };
     const [wx, wy] = DIR[wpos];
-    return `<div class="tslot t-${pos} ${pa.c} ${sweeping && p.seat === pub.lastTrick.winner ? 'win' : ''}" style="${pa.s}--fx:${dx}px;--fy:${dy}px">
+    return `<div${skinAttr(pub, p.seat)} class="tslot t-${pos} ${pa.c} ${sweeping && p.seat === pub.lastTrick.winner ? 'win' : ''}" style="${pa.s}--fx:${dx}px;--fy:${dy}px">
       <div class="${sw.c}" style="${sw.s}--wx:${wx * 0.9}px;--wy:${wy * 0.9}px">${cardHTML(p.card, { cls: expAll.has(p.card) ? 'exp' : '', attrs: `data-tc="${p.card}"` })}</div></div>`;
   }).join('');
   let status = '';
@@ -222,7 +222,7 @@ export function render(root, ctx) {
     modal = `<div class="modal"><div class="modal-box gz-modal ${popOnce}">
       <h3>Expose cards? (亮牌)</h3>
       <p class="muted">An exposed card counts double. You can't play it the first time its suit is led unless it's your only card in that suit.</p>
-      ${can.length ? `<div class="expose-row">${can.map((c) => cardHTML(c, { cls: `selectable ${ui.exposeSel.has(c) ? 'sel' : ''}`, attrs: `data-exp="${c}"` })).join('')}</div>` : '<p>You have none of A♥, Q♠, J♦ or 10♣.</p>'}
+      ${can.length ? `<div class="expose-row"${skinAttr(pub, me)}>${can.map((c) => cardHTML(c, { cls: `selectable ${ui.exposeSel.has(c) ? 'sel' : ''}`, attrs: `data-exp="${c}"` })).join('')}</div>` : '<p>You have none of A♥, Q♠, J♦ or 10♣.</p>'}
       <button class="btn primary" data-act="expose">${ui.exposeSel.size ? `Expose ${ui.exposeSel.size} card${ui.exposeSel.size > 1 ? 's' : ''}` : 'Don’t expose'}</button>
     </div></div>`;
   }
@@ -266,7 +266,7 @@ export function render(root, ctx) {
     </div>
     <div class="gz-status">${status}</div>
     ${seatBox(me)}
-    <div class="hand ${myTurn ? 'my-turn' : ''}">${handHTML}</div>`;
+    <div class="hand ${myTurn ? 'my-turn' : ''}"${skinAttr(pub, me)}>${handHTML}</div>`;
   // Only touch the pop-up when it actually changes, so it doesn't flash or swallow taps
   // while the bots are moving in the background.
   const host = root.querySelector('.gz-modal-host');

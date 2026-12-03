@@ -23,7 +23,9 @@ function fxLayer() {
   }
   return layer;
 }
-const effectNow = () => EFFECT[document.body.dataset.skin] || null;
+let mine = null; // this player's own deck (for the win effect)
+const effectNow = () => EFFECT[mine || document.body.dataset.skin] || null;
+const effectOf = (el) => EFFECT[el?.closest('[data-skin]')?.dataset.skin] || null;
 const rectC = (el) => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height }; };
 function spawn(cls, x, y, html = '') {
   const d = document.createElement('div');
@@ -147,7 +149,6 @@ let prevHand = new Set(), prevTable = new Set(), primed = false, queued = false,
 
 function scan() {
   queued = false;
-  const eff = effectNow();
   const root = document.getElementById('game-root');
   if (root !== lastRoot) { lastRoot = root; prevHand = new Set(); prevTable = new Set(); primed = false; }
   if (!root) return;
@@ -157,18 +158,21 @@ function scan() {
   handEls.forEach((h) => h.querySelectorAll(CARD).forEach((el) => { const id = idOf(el); if (id) { inHand.add(id); handCards.push(el); } }));
   const tableCards = [...root.querySelectorAll(CARD)].filter((el) => !el.closest(HANDS) && !el.closest('.modal') && idOf(el));
   const onTable = new Set(tableCards.map(idOf));
-  if (eff && !reduce()) {
-    // a new hand: most of the cards in your hand are new
+  if (!reduce()) {
+    // a new hand: most of the cards in your hand are new (the effect of the deck the hand is shown in)
     const fresh = handCards.filter((el) => !prevHand.has(idOf(el)));
-    if ((eff === 'portal' || eff === 'ice') && fresh.length >= 5 && fresh.length >= handCards.length * 0.6) {
-      const hand = handEls.find((h) => h.contains(fresh[0])) || handEls[0];
-      const run = () => (eff === 'portal' ? portal : ice)(hand, fresh.filter((el) => el.isConnected));
+    const hand = fresh.length ? (handEls.find((h) => h.contains(fresh[0])) || handEls[0]) : null;
+    const dealEff = hand ? effectOf(hand) : null;
+    if ((dealEff === 'portal' || dealEff === 'ice') && fresh.length >= 5 && fresh.length >= handCards.length * 0.6) {
+      const run = () => (dealEff === 'portal' ? portal : ice)(hand, fresh.filter((el) => el.isConnected));
       if (hand.classList.contains('gd-dealing')) setTimeout(run, 1500); else run();
     }
-    // cards that just landed on the table
-    if (tablePrimed && (eff === 'embers' || eff === 'ripple' || eff === 'stardust')) {
-      tableCards.filter((el) => !prevTable.has(idOf(el))).slice(0, 4).forEach((el, i) =>
-        setTimeout(() => el.isConnected && ({ embers, ripple, stardust })[eff](el), 260 + i * 70));
+    // cards that just landed on the table, in the deck of whoever played them
+    if (tablePrimed) {
+      tableCards.filter((el) => !prevTable.has(idOf(el))).slice(0, 4).forEach((el, i) => {
+        const eff = effectOf(el);
+        if (eff === 'embers' || eff === 'ripple' || eff === 'stardust') setTimeout(() => el.isConnected && ({ embers, ripple, stardust })[eff](el), 260 + i * 70);
+      });
     }
   }
   prevHand = inHand; prevTable = onTable; primed = true;
@@ -180,7 +184,8 @@ export function initSkinFx() {
 }
 
 // Called by the app when you win a game.
-export function victoryFx() {
+export function victoryFx(skin) {
+  if (skin) mine = skin;
   if (reduce()) return;
   const eff = effectNow();
   if (eff === 'eclipse') eclipse();

@@ -1,6 +1,6 @@
 // Guandan UI — 掼蛋 means "throw eggs", so: egg players, a nest for a table,
 // bombs that crack eggs, and players who hatch into chicks when they go out.
-import { esc } from '../cards.js';
+import { esc, skinAttr } from '../cards.js';
 import { fx, mark, active, flyBetween, popAt } from '../fx.js';
 import { applyHandHide } from '../handhide.js';
 
@@ -222,6 +222,7 @@ function playDeal(root, pub, me) {
       else { target = seatSpots[seat]; if (!target) continue; }
       const b = document.createElement('div');
       b.className = 'gd-bk';
+      if (pub._skins?.[seat] && pub._skins[seat] !== 'classic') b.dataset.skin = pub._skins[seat]; // dealt in that player's own deck
       b.style.opacity = '0';
       fxl.appendChild(b);
       const an = b.animate([
@@ -363,12 +364,12 @@ export function render(root, ctx) {
   if (pub.phase === 'return') nestIn = '<div class="nest-who">🎁 Tribute time</div><div class="nest-sub">best card to the winners,<br>one card back</div>';
   else if (playing && pub.last) {
     const ids = pub.last.ids;
-    nestIn = `<div class="nest-cards" style="--k:${ids.length}">${ids.map((id) => card(id, L, { cls: 'md' })).join('')}</div>
+    nestIn = `<div class="nest-cards"${skinAttr(pub, pub.last.seat)} style="--k:${ids.length}">${ids.map((id) => card(id, L, { cls: 'md' })).join('')}</div>
       <div class="nest-who"><b>${pub.last.seat === me ? 'You' : esc(names[pub.last.seat])}</b> · ${comboText(pub.last.c)}</div>`;
   } else if (playing) nestIn = `<div class="nest-who">${pub.turn === me ? '<b>You</b> lead' : `<b>${esc(names[pub.turn])}</b> leads`}</div><div class="nest-sub">play anything!</div>`;
   else if (ended && lastPlay) {
     // the final play of the hand stays visible
-    nestIn = `<div class="nest-cards" style="--k:${lastPlay.ids.length}">${lastPlay.ids.map((id) => card(id, L, { cls: 'md' })).join('')}</div>
+    nestIn = `<div class="nest-cards"${skinAttr(pub, lastPlay.seat)} style="--k:${lastPlay.ids.length}">${lastPlay.ids.map((id) => card(id, L, { cls: 'md' })).join('')}</div>
       <div class="nest-who"><b>${lastPlay.seat === me ? 'You' : esc(names[lastPlay.seat])}</b> · ${comboText(lastPlay.c)}</div><div class="nest-sub">last play · hand over!</div>`;
   } else if (ended) nestIn = '<div class="nest-who">Hand over!</div>';
   setPart($('.nest-inner'), nestIn);
@@ -465,6 +466,7 @@ export function render(root, ctx) {
   };
   setPart($('.gd-hand'), groups.map((g) => `<div class="grp">${sortIds(g).map(cardIn).join('')}</div>`).join('') + loose.map((id, k) => cardIn(id, k === 0 && groups.length ? 'after-grp' : '')).join(''));
   $('.gd-hand').classList.toggle('my-turn', myTurn);
+  { const k = pub._skins?.[me] ?? pub._skin; if (k && k !== 'classic') $('.gd-hand').dataset.skin = k; else delete $('.gd-hand').dataset.skin; }
   applySelection(root);
 
   // ---------- history ----------

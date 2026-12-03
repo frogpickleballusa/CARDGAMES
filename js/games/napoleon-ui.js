@@ -1,6 +1,6 @@
 // Napoleon UI — French-empire table: navy velvet, gold trim, a bicorne hat for Napoleon,
 // a medal for the adjutant, and little golden bees (Napoleon's emblem).
-import { suitOf, rankOf, cardHTML, cardLabel, esc, SUIT_SYM } from '../cards.js';
+import { suitOf, rankOf, cardHTML, cardLabel, esc, SUIT_SYM, skinAttr } from '../cards.js';
 import { fx, mark, active, flyBetween, popAt } from '../fx.js';
 import { applyHandHide } from '../handhide.js';
 import { RULES_HTML, bidLabel, beats, rightJack, leftJack, isScoring, sortCards } from './napoleon.js';
@@ -143,7 +143,7 @@ function centerHTML(pub, me) {
     const sw = sweeping ? fx('sweep', 'a-sweep', 600, 850) : { c: '', s: '' };
     const [wx, wy] = OFF[wpos];
     const win = sweeping && t.seat === pub.lastTrick.winner;
-    return `<div class="np-tslot ${pa.c} ${win ? 'win' : ''}" style="${pa.s}--x:${dx}px;--y:${dy}px;--fx:${dx * 1.6}px;--fy:${dy * 1.6}px;z-index:${i + 1}">
+    return `<div${skinAttr(pub, t.seat)} class="np-tslot ${pa.c} ${win ? 'win' : ''}" style="${pa.s}--x:${dx}px;--y:${dy}px;--fx:${dx * 1.6}px;--fy:${dy * 1.6}px;z-index:${i + 1}">
       <div class="${sw.c}" style="${sw.s}--wx:${wx * 1.4}px;--wy:${wy * 1.4}px">${cardHTML(t.card, { attrs: `data-tc="${t.card}"`, cls: t.card === pub.called && pub.revealed ? 'np-called' : '' })}</div></div>`;
   }).join('');
   let mid = '';
@@ -338,7 +338,7 @@ export function render(root, ctx) {
     <div class="np-status">${status}</div>
     ${panel}
     ${seatHTML(pub, priv, me, me, seats)}
-    <div class="hand np-hand ${myTurn && pub.phase === 'play' ? 'my-turn' : ''}">${handHTML}</div>`;
+    <div class="hand np-hand ${myTurn && pub.phase === 'play' ? 'my-turn' : ''}"${skinAttr(pub, me)}>${handHTML}</div>`;
   const host = root.querySelector('.np-modal-host');
   if (host._html !== modal) { host.innerHTML = modal; host._html = modal; }
   fitHand(root.querySelector('.np-hand'));

@@ -14,12 +14,13 @@ export function fx(key, cls, dur, delay = 0) {
 
 // Fly an element-shaped overlay from one element to another (Web Animations API).
 // Overlays live on <body>, so they survive re-renders of the game.
-export function flyBetween(fromEl, toEl, html, { duration = 700, cls = '', arc = -60, delay = 0 } = {}) {
+export function flyBetween(fromEl, toEl, html, { duration = 700, cls = '', arc = -60, delay = 0, skin = null } = {}) {
   if (!fromEl || !toEl || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const a = fromEl.getBoundingClientRect ? fromEl.getBoundingClientRect() : fromEl;
   const b = toEl.getBoundingClientRect ? toEl.getBoundingClientRect() : toEl;
   const el = document.createElement('div');
   el.className = 'fly-overlay ' + cls;
+  if (skin && skin !== 'classic') el.dataset.skin = skin; // shown in the deck of the player it belongs to
   el.innerHTML = html;
   document.body.appendChild(el);
   const w = el.offsetWidth, h = el.offsetHeight;

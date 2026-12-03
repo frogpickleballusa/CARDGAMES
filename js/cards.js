@@ -45,6 +45,12 @@ export function cardHTML(c, opts = {}) {
   return `<div class="${cls}" data-c="${c}" ${attrs}><span class="cr">${rankLabel(c[0])}<i>${SUIT_SYM[c[1]]}</i></span><span class="cs">${SUIT_SYM[c[1]]}</span></div>`;
 }
 
+// data-skin attribute for something that belongs to a seat: that player's own deck skin.
+export function skinAttr(pub, seat) {
+  const k = seat == null ? null : pub?._skins?.[seat] ?? (pub?._skins ? null : pub?._skin);
+  return k && k !== 'classic' ? ` data-skin="${k}"` : '';
+}
+
 export function backHTML(opts = {}) {
   return `<div class="card back ${opts.small ? 'sm' : ''} ${opts.cls || ''}"></div>`;
 }
