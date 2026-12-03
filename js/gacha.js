@@ -2,53 +2,10 @@
 // The server picks the skin (rarer = less likely); the wheel and ball then land on it and zoom in.
 import { cardHTML, backHTML, esc } from './cards.js';
 import { coinSVG } from './coin.js';
+import { previewFx } from './skinfx.js';
 
-export const RARITY = {
-  common: { label: 'Common', color: '#3d8bff' },
-  uncommon: { label: 'Uncommon', color: '#2fbf5b' },
-  rare: { label: 'Rare', color: '#e5484d' },
-  epic: { label: 'Epic', color: '#a35bff' },
-  legendary: { label: 'Legendary', color: '#ffbf2e' },
-};
-// Commons are plain colored decks; uncommons are patterned. (Rare, epic and legendary are coming.)
-// `weight` mirrors the server's odds, just for showing percentages.
-export const SKINS = [
-  { id: 'classic', name: 'Classic', rarity: 'common', emoji: '🃏', color: '#8e2f2f', free: true },
-  { id: 'c-red', name: 'Ruby', rarity: 'common', emoji: '❤️', color: '#d64545', weight: 10 },
-  { id: 'c-blue', name: 'Ocean Blue', rarity: 'common', emoji: '💙', color: '#3a7bd5', weight: 10 },
-  { id: 'c-green', name: 'Forest', rarity: 'common', emoji: '💚', color: '#2f8f4e', weight: 10 },
-  { id: 'c-yellow', name: 'Sunshine', rarity: 'common', emoji: '💛', color: '#f2c230', weight: 10 },
-  { id: 'c-purple', name: 'Grape', rarity: 'common', emoji: '💜', color: '#7d4fc4', weight: 10 },
-  { id: 'c-orange', name: 'Tangerine', rarity: 'common', emoji: '🧡', color: '#f07f2b', weight: 10 },
-  { id: 'c-pink', name: 'Bubblegum', rarity: 'common', emoji: '🩷', color: '#f06ba8', weight: 10 },
-  { id: 'c-black', name: 'Midnight', rarity: 'common', emoji: '🖤', color: '#2b2d38', weight: 10 },
-  { id: 'c-teal', name: 'Lagoon', rarity: 'common', emoji: '🩵', color: '#1fa7a0', weight: 10 },
-  { id: 'u-dots', name: 'Polka Dots', rarity: 'uncommon', emoji: '⚪', color: '#e85d9a', weight: 5 },
-  { id: 'u-stripes', name: 'Candy Stripes', rarity: 'uncommon', emoji: '🍬', color: '#e04848', weight: 5 },
-  { id: 'u-gingham', name: 'Picnic Gingham', rarity: 'uncommon', emoji: '🧺', color: '#5b8fe0', weight: 5 },
-  { id: 'u-plaid', name: 'Tartan Plaid', rarity: 'uncommon', emoji: '🧣', color: '#2f7a4a', weight: 5 },
-  { id: 'u-chevron', name: 'Zigzag', rarity: 'uncommon', emoji: '⚡', color: '#f2a23c', weight: 5 },
-  { id: 'u-waves', name: 'Waves', rarity: 'uncommon', emoji: '🌊', color: '#3a9ad9', weight: 5 },
-  { id: 'u-stars', name: 'Starry Night', rarity: 'uncommon', emoji: '⭐', color: '#25306b', weight: 5 },
-  { id: 'u-hearts', name: 'Sweethearts', rarity: 'uncommon', emoji: '💕', color: '#f27fa5', weight: 5 },
-  { id: 'u-diamonds', name: 'Diamonds', rarity: 'uncommon', emoji: '💎', color: '#7a62d9', weight: 5 },
-  // Rare: themed decks (illustrated backs, a watermark on every card)
-  { id: 'pond', name: 'Frog Pond', rarity: 'rare', emoji: '🐸', color: '#7cc46a', weight: 3 },
-  { id: 'boba', name: 'Boba Tea', rarity: 'rare', emoji: '🧋', color: '#c49a6c', weight: 3 },
-  { id: 'sakura', name: 'Sakura', rarity: 'rare', emoji: '🌸', color: '#f4a6bd', weight: 3 },
-  { id: 'pickle', name: 'Pickleball', rarity: 'rare', emoji: '🏓', color: '#b5e61d', weight: 3 },
-  { id: 'kimchi', name: 'Kimchi', rarity: 'rare', emoji: '🌶️', color: '#e0463a', weight: 3 },
-  { id: 'mochi', name: 'Mochi', rarity: 'rare', emoji: '🍡', color: '#f0a8c4', weight: 3 },
-  // Epic: art on the aces and face cards
-  { id: 'galaxy', name: 'Galaxy', rarity: 'epic', emoji: '🪐', color: '#5b44b8', weight: 1.5 },
-  { id: 'empire', name: 'Golden Empire', rarity: 'epic', emoji: '👑', color: '#e2b84a', weight: 1.5 },
-  { id: 'jade', name: 'Jade Dragon', rarity: 'epic', emoji: '🐉', color: '#3fae7a', weight: 1.5 },
-  { id: 'neon', name: 'Neon Night', rarity: 'epic', emoji: '🎸', color: '#25d9e6', weight: 1.5 },
-  // Legendary: face-card art plus animation
-  { id: 'frogking', name: 'Frog King', rarity: 'legendary', emoji: '🐸', color: '#3f9a3f', weight: 0.5 },
-  { id: 'holo', name: 'Holo Rainbow', rarity: 'legendary', emoji: '🦄', color: '#c38bff', weight: 0.5 },
-  { id: 'inferno', name: 'Inferno', rarity: 'legendary', emoji: '🔥', color: '#e0561f', weight: 0.5 },
-];
+import { RARITY, SKINS } from './skins.js';
+export { RARITY, SKINS };
 // chance of each rarity on a spin, given what you still don't own
 export function oddsFor(owned) {
   const left = SKINS.filter((s) => !s.free && !owned.includes(s.id));
@@ -60,7 +17,7 @@ export function oddsFor(owned) {
 export const skinById = (id) => SKINS.find((s) => s.id === id) || SKINS[0];
 export const SPIN_COST = 100;
 
-const W = { spinning: false, reveal: null };
+const W = { spinning: false, reveal: null, filter: 'all', detail: null };
 
 // A real European roulette wheel: 37 numbered pockets. Deck options only appear for a moment
 // at the end of the spin, as the pockets flicker past the ball.
@@ -137,10 +94,19 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
   const acct = S.account || { anon: true };
   if (acct.anon) return renderSignIn($app, { shell, bindNav, getNet, toast });
   const canSpin = w.coins >= SPIN_COST && !allOwned && !W.spinning;
-  const coll = SKINS.map((s) => {
+  // collection: rarity filters, completion, and a details sheet for each deck you own
+  const collectible = SKINS.filter((s) => !s.free);
+  const ownedN = collectible.filter((s) => owned.includes(s.id)).length;
+  const pct = Math.round((ownedN / collectible.length) * 100);
+  const chips = ['all', ...Object.keys(RARITY)].map((r) => {
+    const list = r === 'all' ? collectible : collectible.filter((s) => s.rarity === r);
+    const have = list.filter((s) => owned.includes(s.id)).length;
+    return `<button class="gw-chip ${W.filter === r ? 'on' : ''}" data-filter="${r}" style="--rc:${r === 'all' ? '#ffd95a' : RARITY[r].color}">${r === 'all' ? 'All' : RARITY[r].label} <b>${have}/${list.length}</b></button>`;
+  }).join('');
+  const coll = SKINS.filter((s) => W.filter === 'all' || s.rarity === W.filter).map((s) => {
     const have = s.free || owned.includes(s.id);
     const on = w.equipped === s.id;
-    return `<div class="gw-item ${have ? '' : 'locked'} ${on ? 'on' : ''}" style="--rc:${RARITY[s.rarity].color}">
+    return `<div class="gw-item ${have ? '' : 'locked'} ${on ? 'on' : ''}" style="--rc:${RARITY[s.rarity].color}" ${have ? `data-detail="${s.id}"` : ''}>
       ${have ? miniDeck(s.id) : `<div class="gw-lock">?</div>`}
       <div class="gw-iname">${have ? `${s.emoji} ${esc(s.name)}` : '???'}</div>
       <div class="gw-rar">${RARITY[s.rarity].label}</div>
@@ -157,11 +123,15 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
       </div>
       <button class="btn primary big gw-spinbtn" id="gwSpin" ${canSpin ? '' : 'disabled'}>${allOwned ? '🎉 You own every skin!' : W.spinning ? 'Spinning…' : `Spin · ${SPIN_COST} ${coinSVG('inline')}`}</button>
       <p class="muted sm center">${allOwned ? '' : w.coins < SPIN_COST ? `You need ${SPIN_COST - w.coins} more coins. ` : ''}You never win a skin you already have. Odds: ${Object.entries(oddsFor(owned)).map(([k, p]) => `<b style="color:${RARITY[k].color}">${RARITY[k].label}</b> ${Math.round(p * 100)}%`).join(' · ')}.</p>
+      ${allOwned ? '' : (() => { const left = Math.max(1, 10 - (w.pity || 0)); return `<p class="gw-pity">${left === 1 ? '✨ Your next spin is a guaranteed <b>Rare or better</b>!' : `🍀 Rare or better guaranteed within <b>${left}</b> spins`}</p>`; })()}
       <h3 class="gw-h">My deck skins</h3>
-      <p class="muted sm">The host's skin is used for everyone at the table.</p>
+      <div class="gw-progress"><div class="gw-bar"><i style="width:${pct}%"></i></div><span>${ownedN}/${collectible.length} collected · ${pct}%</span></div>
+      <div class="gw-chips">${chips}</div>
+      <p class="muted sm">Tap a deck to see it up close. The host's deck is used for everyone at the table.</p>
       <div class="gw-grid">${coll}</div>
       <h3 class="gw-h">Earn coins</h3>
       <ul class="gw-earn">
+        <li>🍀 Nine spins in a row without a Rare or better? Your next spin is guaranteed to be Rare or better.</li>
         <li>🥇 Win an online game with friends: <b>60</b> · 2nd: <b>35</b> · 3rd: <b>25</b> · everyone else: <b>15</b></li>
         <li>👥 Team games: winners <b>60</b>, the other team <b>15</b></li>
         <li>🤖 Practice or bot-only games: <b>8</b> for a win, <b>3</b> otherwise (up to 40 a day)</li>
@@ -177,6 +147,9 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
   bindNav();
   if (W.reveal) showReveal(W.reveal, { S, getNet, toast, rerender, onWallet, $app, again: () => spin() });
 
+  $app.querySelectorAll('[data-filter]').forEach((b) => b.onclick = () => { W.filter = b.dataset.filter; rerender(); });
+  $app.querySelectorAll('[data-detail]').forEach((b) => b.onclick = (e) => { if (e.target.closest('[data-equip]')) return; W.detail = b.dataset.detail; rerender(); });
+  if (W.detail) showDetail(W.detail, { S, getNet, toast, rerender, onWallet, $app });
   $app.querySelectorAll('[data-equip]').forEach((b) => b.onclick = async () => {
     try { const n = await getNet(); onWallet(await n.equip(b.dataset.equip)); toast(`${skinById(b.dataset.equip).emoji} ${skinById(b.dataset.equip).name} equipped!`); }
     catch (e) { toast(e.message); }
@@ -210,7 +183,7 @@ export function renderPrize($app, { S, shell, bindNav, getNet, toast, rerender, 
     runCutscene(host, res, owned, () => {
       W.spinning = false;
       W.reveal = res.skin;
-      onWallet({ coins: res.coins, owned: res.owned, equipped: res.equipped }, true);
+      onWallet({ coins: res.coins, owned: res.owned, equipped: res.equipped, pity: res.pity }, true);
       rerender();
     });
   }
@@ -337,4 +310,39 @@ function renderSignIn($app, { shell, bindNav, getNet, toast }) {
       em.textContent = 'Link sent ✓';
     } catch (e) { toast(e.message); em.disabled = false; }
   };
+}
+
+// A deck up close: back and faces, what makes it special, equip, and an effect preview for Legendaries.
+function showDetail(id, { S, getNet, toast, rerender, onWallet, $app }) {
+  const s = skinById(id);
+  const r = RARITY[s.rarity];
+  const on = S.wallet?.equipped === id;
+  const perks = {
+    common: 'A solid-color deck with a framed back.',
+    uncommon: 'A patterned back and an accent border on every card.',
+    rare: 'Original illustrated back art and themed card faces.',
+    epic: 'A premium finish with art on the aces and face cards, and a soft shimmer.',
+    legendary: 'Animated art, a glowing sheen and sparkling face cards, plus a signature effect.',
+  }[s.rarity];
+  const host = $app.querySelector('#gwReveal');
+  host.innerHTML = `<div class="modal gw-detail" data-dclose style="--rc:${r.color}"><div class="modal-box gw-dbox">
+    <div class="gw-rar" style="font-size:.85rem">${r.label}</div>
+    <h2>${s.emoji} ${esc(s.name)}</h2>
+    <div class="gw-dcards" data-skin="${id}">${backHTML()}${['AS', 'KH', 'QD', 'JC', '7H'].map((c) => cardHTML(c)).join('')}</div>
+    <p>${esc(s.desc || '')}</p>
+    <p class="muted sm">${perks}${s.effectName ? ` <b style="color:${r.color}">Signature effect: ${esc(s.effectName)}.</b>` : ''}</p>
+    <div class="row wrap center">
+      ${on ? '<span class="gw-eq">✓ Equipped</span>' : '<button class="btn primary" data-dequip>Equip</button>'}
+      ${s.effect ? '<button class="btn" data-dfx>✨ Preview effect</button>' : ''}
+      <button class="btn ghost" data-dclose>Close</button>
+    </div>
+  </div></div>`;
+  host.querySelectorAll('[data-dclose]').forEach((el) => el.onclick = (e) => { if (e.target === el) { W.detail = null; host.innerHTML = ''; } });
+  const eq = host.querySelector('[data-dequip]');
+  if (eq) eq.onclick = async () => {
+    try { const n = await getNet(); onWallet(await n.equip(id)); toast(`${s.emoji} ${s.name} equipped!`); W.detail = null; rerender(); }
+    catch (e) { toast(e.message); }
+  };
+  const fx = host.querySelector('[data-dfx]');
+  if (fx) fx.onclick = () => previewFx(id, host.querySelector('.gw-dcards'));
 }

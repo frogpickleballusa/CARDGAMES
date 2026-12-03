@@ -8,6 +8,7 @@ import { HAT, BEE } from './games/napoleon-ui.js';
 import { Host } from './host.js';
 import { renderPrize, skinById } from './gacha.js';
 import { coinSVG, coinBurst } from './coin.js';
+import { initSkinFx, victoryFx } from './skinfx.js';
 import { esc, cardHTML } from './cards.js';
 import { PIG, LAMB } from './games/gongzhu-ui.js';
 import { fishSVG, PALETTE } from './games/literature-ui.js';
@@ -140,9 +141,12 @@ async function loadWallet() {
 }
 // When a game finishes, collect coins once (the server works out the amount from the final standings).
 const claimed = new Set(JSON.parse(localStorage.getItem('cg-claimed') || '[]'));
+const celebrated = new Set();
 async function checkCoins(tries = 0) {
   const p = S.pub;
   if (!p?._standings || !p._gid || S.mySeat == null || S.mySeat < 0) return;
+  // legendary decks: a victory effect when you win (Eternal Eclipse, World Tree)
+  if (p._standings[S.mySeat] === 1 && !celebrated.has(p._gid)) { celebrated.add(p._gid); setTimeout(victoryFx, 1800); }
   const key = `${S.code || 'practice'}:${p._gid}`;
   if (claimed.has(key)) return;
   claimed.add(key);
@@ -705,6 +709,7 @@ if ('serviceWorker' in navigator) {
     history.replaceState(null, '', location.pathname);
   }
   render();
+  initSkinFx();
   loadWallet();
   const code = new URLSearchParams(location.search).get('room');
   if (code && S.name) await joinByCode(code.toUpperCase());

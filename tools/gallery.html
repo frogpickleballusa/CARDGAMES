@@ -1,0 +1,24 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Card Night deck gallery</title>
+<link rel="stylesheet" href="../css/style.css"><link rel="stylesheet" href="../css/skins.css">
+<style>
+  body { padding: 14px; background: #123d2f; color: #fff; font-family: Fredoka, sans-serif; }
+  .row { display: flex; align-items: center; gap: 10px; padding: 10px; margin: 0 0 8px; border-radius: 12px; background: rgba(0,0,0,.2); }
+  .name { width: 150px; font-weight: 700; } .name small { display: block; font-weight: 400; opacity: .8; }
+  .cards { display: flex; gap: 6px; } .cards .card { --w: 58px; }
+  h2 { margin: 18px 0 8px; }
+</style></head>
+<body><div id="g"></div>
+<script type="module">
+  import { SKINS, RARITY } from '../js/skins.js';
+  import { cardHTML, backHTML } from '../js/cards.js';
+  const hand = ['AS', 'KH', 'QD', 'JC', '7H', '4S'];
+  let html = '', last = '';
+  for (const s of SKINS) {
+    if (s.rarity !== last) { last = s.rarity; html += `<h2 style="color:${RARITY[s.rarity].color}">${RARITY[s.rarity].label}</h2>`; }
+    html += `<div class="row" data-skin="${s.id}"><div class="name">${s.emoji} ${s.name}<small>${s.effectName || s.desc}</small></div>
+      <div class="cards">${backHTML()}${hand.map((c) => cardHTML(c)).join('')}</div></div>`;
+  }
+  document.getElementById('g').innerHTML = html;
+</script></body></html>
