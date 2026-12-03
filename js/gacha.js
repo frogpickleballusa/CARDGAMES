@@ -2,7 +2,7 @@
 // The server picks the skin (rarer = less likely); the wheel and ball then land on it and zoom in.
 import { cardHTML, backHTML, esc } from './cards.js';
 import { coinSVG } from './coin.js';
-import { previewFx } from './skinfx.js';
+import { previewFx, previewWin, hasPlay, hasWin } from './skinfx.js';
 
 import { RARITY, SKINS } from './skins.js';
 export { RARITY, SKINS };
@@ -321,8 +321,8 @@ function showDetail(id, { S, getNet, toast, rerender, onWallet, $app }) {
     common: 'A solid-color deck with a framed back.',
     uncommon: 'A patterned back and an accent border on every card.',
     rare: 'Original illustrated back art and themed card faces.',
-    epic: 'A premium finish with art on the aces and face cards, and a soft shimmer.',
-    legendary: 'Animated art, a glowing sheen and sparkling face cards, plus a signature effect.',
+    epic: 'A premium finish with art on the aces and face cards, a soft shimmer and a themed animation when you play a card.',
+    legendary: 'Animated art, sparkling face cards, a themed animation when you play a card and a victory cut-scene when you win.',
   }[s.rarity];
   const host = $app.querySelector('#gwReveal');
   host.innerHTML = `<div class="modal gw-detail" data-dclose style="--rc:${r.color}"><div class="modal-box gw-dbox">
@@ -333,7 +333,8 @@ function showDetail(id, { S, getNet, toast, rerender, onWallet, $app }) {
     <p class="muted sm">${perks}${s.effectName ? ` <b style="color:${r.color}">Signature effect: ${esc(s.effectName)}.</b>` : ''}</p>
     <div class="row wrap center">
       ${on ? '<span class="gw-eq">✓ Equipped</span>' : '<button class="btn primary" data-dequip>Equip</button>'}
-      ${s.effect ? '<button class="btn" data-dfx>✨ Preview effect</button>' : ''}
+      ${hasPlay(id) || s.effect ? '<button class="btn" data-dfx>✨ Preview play</button>' : ''}
+      ${hasWin(id) ? '<button class="btn" data-dwin>🏆 Preview win</button>' : ''}
       <button class="btn ghost" data-dclose>Close</button>
     </div>
   </div></div>`;
@@ -345,4 +346,6 @@ function showDetail(id, { S, getNet, toast, rerender, onWallet, $app }) {
   };
   const fx = host.querySelector('[data-dfx]');
   if (fx) fx.onclick = () => previewFx(id, host.querySelector('.gw-dcards'));
+  const win = host.querySelector('[data-dwin]');
+  if (win) win.onclick = () => previewWin(id);
 }

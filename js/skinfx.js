@@ -7,6 +7,7 @@
 //   Eternal Eclipse— a total eclipse when you win
 //   World Tree     — vines grow when you win
 import { SKINS } from './skins.js';
+import { playFx, winScene, hasPlay, hasWin } from './skinanim.js';
 
 const EFFECT = Object.fromEntries(SKINS.filter((s) => s.effect).map((s) => [s.id, s.effect]));
 const HANDS = '.hand, .gd-hand, .np-hand, .lit-hand, .tk-hand';
@@ -170,8 +171,8 @@ function scan() {
     // cards that just landed on the table, in the deck of whoever played them
     if (tablePrimed) {
       tableCards.filter((el) => !prevTable.has(idOf(el))).slice(0, 4).forEach((el, i) => {
-        const eff = effectOf(el);
-        if (eff === 'embers' || eff === 'ripple' || eff === 'stardust') setTimeout(() => el.isConnected && ({ embers, ripple, stardust })[eff](el), 260 + i * 70);
+        const id = el.closest('[data-skin]')?.dataset.skin;
+        if (hasPlay(id)) setTimeout(() => el.isConnected && playFx(id, el, { embers, ripple, stardust }), 260 + i * 70);
       });
     }
   }
@@ -187,7 +188,8 @@ export function initSkinFx() {
 export function victoryFx(skin) {
   if (skin) mine = skin;
   if (reduce()) return;
-  winFx(effectNow());
+  const id = mine || document.body.dataset.skin;
+  if (hasWin(id)) winScene(id); else winFx(effectNow());
 }
 function winFx(eff) {
   if (eff === 'eclipse') eclipse();
@@ -195,12 +197,14 @@ function winFx(eff) {
 }
 
 // For the prize screen: preview a deck's effect.
+export function previewWin(skinId) { if (!reduce()) winScene(skinId); }
+export { hasPlay, hasWin };
+
 export function previewFx(skinId, target) {
+  if (reduce()) return;
   const eff = EFFECT[skinId];
-  if (!eff || reduce()) return;
   const cards = [...target.querySelectorAll(CARD)];
   if (eff === 'portal') portal(target, cards);
   else if (eff === 'ice') ice(target, cards);
-  else if (eff === 'embers' || eff === 'ripple' || eff === 'stardust') cards.slice(-1).forEach((el) => ({ embers, ripple, stardust })[eff](el));
-  else winFx(eff);
+  if (hasPlay(skinId)) setTimeout(() => cards.slice(-1).forEach((el) => playFx(skinId, el, { embers, ripple, stardust })), eff === 'portal' || eff === 'ice' ? 900 : 0);
 }

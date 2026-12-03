@@ -1393,3 +1393,18 @@ body[data-game="napoleon"] .top { background: rgba(11,17,38,.92); border-bottom:
 .gw-dcards { display: flex; justify-content: center; gap: 5px; flex-wrap: wrap; margin: 6px 0 10px; }
 .gw-dcards .card { --w: 52px; }
 .gw-pity { text-align: center; margin: 2px 0 6px; color: #ffe48a; font-size: .9rem; }
+/* themed deck animations (js/skinanim.js) */
+.ska-p { position: absolute; transform: translate(-50%,-50%); pointer-events: none; will-change: transform, opacity; }
+.ska-p svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ska-ring { position: absolute; width: 60px; height: 60px; border-radius: 50%; border: 2px solid; pointer-events: none; }
+.ska-win { position: fixed; inset: 0; z-index: 95; overflow: hidden; cursor: pointer; }
+.ska-rays { position: absolute; left: 50%; top: 42%; width: 160vmax; height: 160vmax; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, color-mix(in srgb, var(--rc) 45%, transparent) 0 6deg, transparent 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0 15%, transparent 60%); mask: radial-gradient(circle, #000 0 15%, transparent 60%); }
+.ska-card { position: absolute; left: 50%; top: 42%; width: min(44vw, 210px); aspect-ratio: 5 / 7; border-radius: 14px; background: center / cover no-repeat;
+  box-shadow: 0 0 0 3px rgba(255,255,255,.85), 0 0 40px 10px rgba(255,255,255,.35), 0 20px 50px rgba(0,0,0,.6); }
+.ska-title { position: absolute; left: 50%; top: calc(42% + min(31vw, 147px) + 18px); transform: translate(-50%,0); font: 900 clamp(2.2rem, 10vw, 3.4rem) 'Fredoka', sans-serif; letter-spacing: .06em;
+  color: #fff6d6; text-shadow: 0 0 18px rgba(255,220,140,.9), 0 3px 0 rgba(0,0,0,.5); white-space: nowrap; }
+.ska-line { position: absolute; left: 50%; top: calc(42% + min(31vw, 147px) + 78px); transform: translate(-50%,0); width: min(90vw, 460px); text-align: center;
+  font: 700 clamp(1rem, 4.6vw, 1.35rem) 'Fredoka', sans-serif; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+@media (prefers-reduced-motion: reduce) { .ska-win, .ska-p, .ska-ring { display: none; } }
