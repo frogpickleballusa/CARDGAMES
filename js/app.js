@@ -8,7 +8,7 @@ import { HAT, BEE } from './games/napoleon-ui.js';
 import { Host } from './host.js';
 import { renderPrize, skinById } from './gacha.js';
 import { coinSVG, coinBurst } from './coin.js';
-import { initSkinFx, victoryFx, preloadScene } from './skinfx.js';
+import { initSkinFx, victoryFx } from './skinfx.js';
 import { esc, cardHTML } from './cards.js';
 import { PIG, LAMB } from './games/gongzhu-ui.js';
 import { fishSVG, PALETTE } from './games/literature-ui.js';
@@ -157,7 +157,7 @@ async function checkCoins(tries = 0) {
   }
   try {
     const n = await getNet();
-    const r = S.mode === 'online' ? await n.claim(S.code) : await n.claimPractice(p._standings[S.mySeat] || 2);
+    const r = S.mode === 'online' ? await n.claim(S.code) : await n.claimPractice(p._standings[S.mySeat] || 2, Math.max(...p._standings));
     localStorage.setItem('cg-claimed', JSON.stringify([...claimed].slice(-50)));
     if (r.coins != null) onWallet({ coins: r.coins }, true);
     if (r.amount > 0) {
@@ -165,7 +165,8 @@ async function checkCoins(tries = 0) {
       toast(`🪙 +${r.amount} coins${r.bots ? ' (bot game)' : ''}! Spin the prize wheel from the home screen.`, 5000);
       const pill = document.getElementById('coinN');
       if (pill) pill.textContent = S.wallet.coins;
-    } else if (r.capped) toast('🪙 You’ve hit today’s limit for practice coins. Play with friends for more!', 4500);
+    } else if (r.cooldown) toast('🪙 Bot games pay coins at most once every 2 minutes.', 4000);
+    else if (r.capped) toast('🪙 You’ve hit today’s limit for practice coins. Play with friends for more!', 4500);
   } catch (e) {
     // the host may still be saving the final result: try again shortly
     claimed.delete(key);
@@ -625,7 +626,6 @@ function renderGame() {
     root = document.getElementById('game-root');
   }
   if (!S.pub) { root.innerHTML = '<p class="center muted">Loading game…</p>'; return; }
-  preloadScene(mySkin());
   // tell the host which deck this player uses, so everyone sees their cards in it
   if (!S.host && S.mode === 'online' && S.pub._skins && S.mySeat != null && S.pub._skins[S.mySeat] !== mySkin() && S.skinSent !== S.pub._gid + mySkin()) {
     S.skinSent = S.pub._gid + mySkin();

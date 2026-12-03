@@ -102,7 +102,7 @@ export const wallet = async () => check(await sb.rpc('cg_wallet'));
 export const roll = async () => check(await sb.rpc('cg_roll'));
 export const equip = async (skin) => check(await sb.rpc('cg_equip', { p_skin: skin }));
 export const claim = async (code) => check(await sb.rpc('cg_claim', { p_code: code }));
-export const claimPractice = async (rank) => check(await sb.rpc('cg_claim_practice', { p_rank: rank }));
+export const claimPractice = async (rank, worst) => check(await sb.rpc('cg_claim_practice2', { p_rank: rank, p_worst: worst ?? null }));
 
 export function account() {
   return { email: user?.email || null, anon: !user || user.is_anonymous || !user.email };
