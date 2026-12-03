@@ -11,7 +11,9 @@ Rarity rules (each tier adds to the one before):
 
 Run:  python3 tools/build_skins.py
 """
-import json, os
+import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from court_art import art_for
 from urllib.parse import quote
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -233,7 +235,7 @@ for s in SKINS:
     if s.get('glow'): v.append(f"--sk-glow: {s['glow']}")
     if s.get('spark'): v.append(f"--sk-spark: {s['spark']}")
     if s.get('art'):
-        for k, e in s['art'].items(): v.append(f"--art-{k}: '{e}'")
+        for k, a in art_for(s['id']).items(): v.append(f"--art-{k}: {url(a)}")
     css.append(f'[data-skin="{s["id"]}"] {{ ' + '; '.join(v) + '; }')
 
 ART = [s['id'] for s in SKINS if s.get('art')]
@@ -244,7 +246,7 @@ sk = lambda ids: ':is(' + ', '.join(f'[data-skin="{i}"]' for i in ids) + ')'
 for rank, gd in (('A', '14'), ('K', '13'), ('Q', '12'), ('J', '11')):
     extra = ':not(.joker)' if rank == 'J' else ''
     css.append(f"{sk(ART)} :is(.card[data-c^='{rank}']:not(.back){extra}, .gcard[data-id$='{gd}']) .cs {{ color: transparent; font-size: calc(var(--w) * .6); right: 1px; bottom: 0; }}")
-    css.append(f"{sk(ART)} :is(.card[data-c^='{rank}']:not(.back){extra}, .gcard[data-id$='{gd}']) .cs::before {{ content: var(--art-{rank}); position: absolute; right: 0; bottom: 0; color: #000; line-height: 1; display: inline-block; }}")
+    css.append(f"{sk(ART)} :is(.card[data-c^='{rank}']:not(.back){extra}, .gcard[data-id$='{gd}']) .cs::before {{ content: ''; position: absolute; right: 0; bottom: 1px; width: calc(var(--w) * .7); height: calc(var(--w) * .8); background: var(--art-{rank}) center bottom / contain no-repeat; filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); transform-origin: 50% 100%; }}")
 # Epic: a slow, soft shimmer on the faces and a gentle light shift on the backs
 css.append(f"{sk(EPIC)} {F}::before {{ content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, transparent 40%, rgba(255,255,255,.38) 50%, transparent 60%) 0 0 / 300% 100%; background-position: 150% 0; animation: skShimmer 9s ease-in-out infinite; }}")
 # Legendary: a brighter, quicker sheen, bobbing sparkling court art, glowing edges
