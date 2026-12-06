@@ -11,16 +11,21 @@ export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
 let user = null;
 // keep the current player in sync (e.g. after opening an email sign-in link)
 sb.auth.onAuthStateChange((_e, session) => { if (session?.user) user = session.user; });
+// One sign-in at a time: two parts of the app asking at once used to create two anonymous players on
+// one device, so the seat was taken as one player and moves were sent as the other (and ignored).
+let authing = null;
 export async function ensureAuth() {
   if (user) return user;
-  const { data } = await sb.auth.getSession();
-  if (data.session) user = data.session.user;
-  else {
-    const r = await sb.auth.signInAnonymously();
-    if (r.error) throw r.error;
-    user = r.data.user;
-  }
-  return user;
+  return (authing ||= (async () => {
+    const { data } = await sb.auth.getSession();
+    if (data.session) user = data.session.user;
+    else {
+      const r = await sb.auth.signInAnonymously();
+      if (r.error) throw r.error;
+      user = r.data.user;
+    }
+    return user;
+  })().finally(() => { authing = null; }));
 }
 
 const friendly = (e) => {
