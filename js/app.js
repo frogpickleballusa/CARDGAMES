@@ -318,11 +318,11 @@ function renderSetup() {
 function seatPickHTML(g, st) {
   if (g.teamOf(0) == null) return '';
   const btns = Array.from({ length: st.seats }, (_, i) => {
-    const t = g.teamOf(i);
+    const t = g.teamOf(i, st.cfg, st.seats);
     return `<button class="seat-pick team${t} ${st.mySeat === i ? 'on' : ''}" data-pick="${i}"><span class="team-dot team${t}">${g.teamNames[t]}</span><span>Seat ${i + 1}${st.mySeat === i ? ' · you' : ''}</span></button>`;
   }).join('');
   return `<div class="field"><label>Your seat & team</label><div class="seat-picks">${btns}</div>
-    <p class="muted sm">Teammates sit in alternating seats.${st.intent === 'online' ? ' Friends can pick their own seats in the room.' : ''}</p></div>`;
+    <p class="muted sm">Teammates share a colour.${st.intent === 'online' ? ' Friends can pick their own seats in the room.' : ''}</p></div>`;
 }
 
 // ---------- local practice ----------
@@ -495,7 +495,7 @@ function renderLobby() {
   const used = new Set(seats.filter(Boolean).map((s) => s.name));
   const filled = seats.filter(Boolean).length;
   const seatHTML = seats.map((s, i) => {
-    const t = g.teamOf(i);
+    const t = g.teamOf(i, room.cfg, seats.length);
     const teamLbl = t != null ? `<span class="team-dot team${t}">${g.teamNames[t]}</span>` : `<span class="muted">Seat ${i + 1}</span>`;
     let who = s ? `<b>${esc(s.name)}</b>${s.bot ? ' <span class="tag bot">BOT</span>' : ''}${s.uid === room.host_uid ? ' <span class="tag">host</span>' : ''}${s.uid === S.uid ? ' <span class="muted">(you)</span>' : ''}` : '<span class="muted">Open seat</span>';
     let ctl = '';
@@ -520,7 +520,7 @@ function renderLobby() {
     </div>
     <div class="card-panel">
       <h3>Players (${filled}/${seats.length})</h3>
-      ${g.teamOf(0) != null ? `<p class="muted sm">Teammates sit in alternating seats. ${S.isHost ? 'Tap two seats to swap them (tap your own seat, then an open one to move).' : 'Tap “Sit here” to pick your seat and team.'}</p>` : (!S.isHost ? '<p class="muted sm">Tap “Sit here” to pick a seat.</p>' : '')}
+      ${g.teamOf(0) != null ? `<p class="muted sm">Teammates share a colour. ${S.isHost ? 'Tap two seats to swap them (tap your own seat, then an open one to move).' : 'Tap “Sit here” to pick your seat and team.'}</p>` : (!S.isHost ? '<p class="muted sm">Tap “Sit here” to pick a seat.</p>' : '')}
       <div class="lobby-seats">${seatHTML}</div>
     </div>
     ${g.cfgFields.length ? `<div class="card-panel">

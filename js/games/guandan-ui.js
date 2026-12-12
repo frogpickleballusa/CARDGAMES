@@ -10,10 +10,13 @@ const SY = { S: '♠', H: '♥', C: '♣', D: '♦' };
 const NAMES = { 1: 'Single', 2: 'Pair', 3: 'Triple', fh: 'Full house', st: 'Straight', tube: 'Tube', plate: 'Plate', bomb: 'Bomb', sf: 'Straight flush', kb: 'Joker bomb' };
 const PLACE = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th'];
 const MEDAL = ['🥇', '🥈', '🥉'];
-const TEAM = ['Team Yolk', 'Team Robin'];
+const TEAM = ['Team Yolk', 'Team Robin', 'Team Mint', 'Team Plum'];
+const TEAM_EMOJI = ['🟡', '🔵', '🟢', '🟣'];
 const EGG = [ // fill, speckle, outline per team
   ['#fff3c4', '#f4b942', '#e9b949'],
   ['#c9f0f7', '#5fb7cc', '#7fc8d8'],
+  ['#d3f5d8', '#5cbf73', '#7fcf8f'],
+  ['#ead8f7', '#a66fd0', '#b98ad9'],
 ];
 
 let ui = { sel: new Set(), groups: {}, bySuit: false, prePass: false, prePlay: null, msg: '', queue: [], rects: {}, prev: null, autoSent: null, cdKey: null, cdStart: 0 };
@@ -81,8 +84,7 @@ function detect(pub, priv, me) {
     (pub.out || []).forEach((s, i) => { if (!(P.out || []).includes(s)) { mark('hatch' + s); if (pub.phase === 'play') ui.queue.push({ t: 'hatch', seat: s, place: i }); } });
     // hand just ended: keep the final play on the table for a moment before the results appear
     if ((pub.phase === 'done' && P.phase !== 'done') || (pub.phase === 'over' && P.phase !== 'over')) { mark('handOver'); ui.resultsShownFor = null; }
-    if (pub.levels[0] !== P.levels[0]) { ui.lvFrom0 = P.levels[0]; mark('lv0'); }
-    if (pub.levels[1] !== P.levels[1]) { ui.lvFrom1 = P.levels[1]; mark('lv1'); }
+    pub.levels.forEach((lv, t) => { if (P.levels[t] != null && lv !== P.levels[t]) { ui['lvFrom' + t] = P.levels[t]; mark('lv' + t); } });
     if (pub.phase === 'play' && pub.turn === me && (P.turn !== me || P.phase !== 'play')) mark('myturn');
   } else if (priv?.hand?.length && !pub.log?.length && !pub.last && !(pub.out || []).length) ui.dealPending = true;
   if (ui.handNo !== pub.hand) { ui.handNo = pub.hand; ui.sel = new Set(); ui.prePass = false; ui.prePlay = null; ui.msg = ''; }
@@ -246,7 +248,7 @@ function playDeal(root, pub, me) {
 function levelTrack(pub, t) {
   const lv = pub.levels[t];
   const ranks = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14];
-  const from = t === 0 ? ui.lvFrom0 : ui.lvFrom1;
+  const from = ui['lvFrom' + t];
   const a = fx('lv' + t, 'a-hopto', 900);
   const pct = (r) => ((ranks.indexOf(r) + 0.5) / ranks.length) * 100;
   return `<div class="lv-row ${pub.decl === t ? 'playing' : ''}">
@@ -289,7 +291,7 @@ export function render(root, ctx) {
   }
   detect(pub, priv, me);
   for (const id of [...ui.sel]) if (!hand.includes(id)) ui.sel.delete(id);
-  const team = (s) => s % 2;
+  const team = (s) => s % (pub.teams || 2);
   const playing = pub.phase === 'play';
   const paused = !!pub.undoReq;
   const away = !!pub.away?.[me];   // I handed my seat to a bot for now
@@ -331,7 +333,7 @@ export function render(root, ctx) {
 
   // ---------- top + levels ----------
   setPart($('.gd-top'), `<span>Hand ${pub.hand} · playing <b>${RK(L)}s</b> · wild <b class="wildtxt">♥${RK(L)}</b></span><span class="muted">${n} players · ${n / 2} decks${pub.timer ? ` · ⏱ ${pub.timer}s` : ''}</span>`);
-  setPart($('.levels'), levelTrack(pub, 0) + levelTrack(pub, 1));
+  setPart($('.levels'), pub.levels.map((_, t) => levelTrack(pub, t)).join(''));
 
   // ---------- seats ----------
   const seatHTML = [...Array(n).keys()].map((s) => {
@@ -491,11 +493,11 @@ export function render(root, ctx) {
     modal = `<div class="modal"><div class="modal-box gd-modal ${m.c}" style="${m.s}">
       <div class="gd-win-eggs">${[0, 1, 2].map((i) => `<span style="--d:${i * 0.15}s">${over ? chickSVG(winTeam) : eggSVG(winTeam)}</span>`).join('')}</div>
       <h3>${over ? `🏆 ${TEAM[winTeam]} wins the game!` : `${TEAM[r.T]} wins hand ${pub.hand}!`}</h3>
-      <p class="center">${over ? 'They won a hand at level A. Egg-cellent!' : `Level ${RK(r.before)} → <b>${RK(r.after)}</b> (+${r.up})${r.T === 0 ? ' 🟡' : ' 🔵'}`}</p>
+      <p class="center">${over ? 'They won a hand at level A. Egg-cellent!' : `Level ${RK(r.before)} → <b>${RK(r.after)}</b> (+${r.up}) ${TEAM_EMOJI[r.T]}`}</p>
       <ol class="finish">${rows}</ol>
       ${left ? `<div class="gd-lefts"><h4>Cards left</h4>${left}</div>` : ''}
       ${over ? (isHost ? '<button class="btn primary" data-act="restart">Play again</button>' : `<p class="muted center">Waiting for ${hostName} (host) to start a new game.</p>`)
-        : (me === hostSeat ? `<button class="btn primary" data-act="next">Deal next hand</button><div class="row center-row"><button class="btn ghost" data-act="trib">Tribute next hand: ${pub.trib === 'off' ? 'Off' : 'On'}</button></div>` : `<p class="muted center">Waiting for ${hostName} (host) to deal the next hand.</p>`)}
+        : (me === hostSeat ? `<button class="btn primary" data-act="next">Deal next hand</button><div class="row center-row"><button class="btn ghost" data-act="trib">Tribute next hand: ${pub.trib === 'place' ? 'By placement' : pub.trib === 'off' ? 'Off' : 'On'}</button></div>` : `<p class="muted center">Waiting for ${hostName} (host) to deal the next hand.</p>`)}
       <div class="row center-row"><button class="btn" data-act="recap">🎞 Recap</button><button class="btn ghost" data-peek="1">👀 See the table</button></div>
     </div></div>`;
   }
@@ -576,7 +578,7 @@ export function render(root, ctx) {
     }
     else if (a === 'sort') { ui.bySuit = !ui.bySuit; render(root, ui.ctx); }
     else if (a === 'next') send({ type: 'next' });
-    else if (a === 'trib') send({ type: 'setTrib', trib: P.trib === 'off' ? 'on' : 'off' });
+    else if (a === 'trib') send({ type: 'setTrib', trib: ({ on: 'place', place: 'off', off: 'on' })[P.trib || 'on'] });
     else if (a === 'restart') send({ type: 'restart' });
   };
 }
@@ -592,7 +594,7 @@ async function openRecap(hand) {
   globalThis.GDRecap.mount(recapLayer, list, {
     card: (id, L) => card(id, L, { cls: 'sm' }),
     me: ui.ctx?.mySeat ?? 0,
-    team: (s) => s % 2,
+    team: (s) => s % (ui.pub?.teams || 2),
     teamName: (t) => TEAM[t],
     hand,
     onClose: () => { recapLayer.hidden = true; },
