@@ -1410,3 +1410,10 @@ body[data-game="napoleon"] .top { background: rgba(11,17,38,.92); border-bottom:
 .seat-pick.team2 { border-left: 5px solid var(--team2); } .seat-pick.team3 { border-left: 5px solid var(--team3); }
 .gseat.team2 .gs-count { border-color: #9fdcaa; } .gseat.team3 .gs-count { border-color: #cfb0ea; }
 .finish li.team2, .gd-left.team2 { background: #e6f7e9; } .finish li.team3, .gd-left.team3 { background: #f1e7fa; }
+
+/* guandan: make the seat whose turn it is easy to spot (bigger, golden name tag that gently glows) */
+.gseat.turn { scale: 1.14; z-index: 3; }
+.gseat.turn .gs-name { font-size: .9rem; font-weight: 800; color: #6b4300; background: linear-gradient(#ffe28a, #ffc93c); border: 2px solid #f0a800; border-radius: 999px; padding: 1px 7px; box-shadow: 0 0 0 3px rgba(255,201,60,.35), 0 0 14px rgba(255,190,40,.7); animation: turnTag 1.4s ease-in-out infinite; }
+.gseat.turn .gs-name small { color: #8a5a00; }
+@keyframes turnTag { 50% { box-shadow: 0 0 0 5px rgba(255,201,60,.5), 0 0 22px rgba(255,190,40,.95); } }
+@media (prefers-reduced-motion: reduce) { .gseat.turn .gs-name { animation: none; } }
