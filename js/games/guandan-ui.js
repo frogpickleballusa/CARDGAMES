@@ -447,7 +447,7 @@ export function render(root, ctx) {
       return ka - kb || (ka === -1 ? 0 : B.r - A.r);
     });
   };
-  const gkey = `h${pub.hand}`;
+  const gkey = pub.dealId || `h${pub.hand}`;   // groups belong to one deal (a new game restarts the hand count)
   const groups = (ui.groups[gkey] || []).map((g) => g.filter((id) => hand.includes(id))).filter((g) => g.length);
   ui.groups[gkey] = groups;
   ui.curGroups = groups;
@@ -567,10 +567,10 @@ export function render(root, ctx) {
     }
     else if (a === 'subIn') send({ type: '_subIn' });
     else if (a === 'clear') { ui.sel = new Set(); applySelection(root); }
-    else if (a === 'group') { if (ui.sel.size < 2) return; const ids = [...ui.sel]; const gk = `h${P.hand}`; ui.groups[gk] = [...(ui.groups[gk] || []).map((g) => g.filter((x) => !ui.sel.has(x))).filter((g) => g.length), ids]; ui.sel = new Set(); render(root, ui.ctx); }
+    else if (a === 'group') { if (ui.sel.size < 2) return; const ids = [...ui.sel]; const gk = P.dealId || `h${P.hand}`; ui.groups[gk] = [...(ui.groups[gk] || []).map((g) => g.filter((x) => !ui.sel.has(x))).filter((g) => g.length), ids]; ui.sel = new Set(); render(root, ui.ctx); }
     else if (a === 'ungroup') {
       // ungroup the groups touched by the selection (all groups if nothing is selected); only their cards are deselected
-      const gk = `h${P.hand}`, gs = ui.groups[gk] || [];
+      const gk = P.dealId || `h${P.hand}`, gs = ui.groups[gk] || [];
       const hit = ui.sel.size ? gs.filter((g) => g.some((x) => ui.sel.has(x))) : gs;
       ui.groups[gk] = gs.filter((g) => !hit.includes(g));
       hit.flat().forEach((x) => ui.sel.delete(x));
