@@ -20,6 +20,19 @@
     for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; }
     return a;
   }
+  // Power of one hand: bombs (4+ of a rank), wild hearts and jokers.
+  function handPower(h, L) {
+    let pw = 0;
+    const cnt = {};
+    for (const id of h) {
+      const c = P(id);
+      if (c.s === 'J') { pw += c.r === 17 ? 0.6 : 0.3; continue; }
+      if (isWild(c, L)) { pw += 0.6; continue; }
+      cnt[c.r] = (cnt[c.r] || 0) + 1;
+    }
+    for (const k in cnt) if (cnt[k] >= 4) pw += 1 + (cnt[k] - 4) * 0.4;
+    return pw;
+  }
   // Rough power of a dealt team: bombs (4+ of a rank), wild hearts and jokers.
   function teamPower(hands, n, L, nt) {
     nt = nt || 2;
@@ -40,9 +53,53 @@
     jk.forEach((c, t) => { if (c === n) pw[t] += 2; });   // a whole set of jokers is a joker bomb
     return pw;
   }
-  // Balanced deal: shuffle up to 150 times and keep the first deal whose teams are close in power
-  // (or the closest one seen). The cards are still randomly shuffled; only lopsided deals are thrown out.
+  // Every way to split hand numbers 0..n-1 into nt teams of equal size (team t gets the seats t, t+nt, ...).
+  const splitCache = {};
+  function splits(n, nt) {
+    const key = n + '/' + nt;
+    if (splitCache[key]) return splitCache[key];
+    const size = n / nt, out = [];
+    const rec = (left, teams) => {
+      if (!left.length) { out.push(teams.map(t => t.slice())); return; }
+      const first = left[0], rest = left.slice(1);
+      // choose the rest of first's team from the remaining hands (keeps each split counted once)
+      const pick = (start, team) => {
+        if (team.length === size) { rec(rest.filter(x => !team.includes(x)), [...teams, team]); return; }
+        for (let i = start; i < rest.length; i++) pick(i + 1, [...team, rest[i]]);
+      };
+      pick(0, [first]);
+    };
+    rec(seq0(n), []);
+    return (splitCache[key] = out);
+  }
+  // Balanced deal: every hand is still dealt from a fair random shuffle. Each hand is rated by how easy it is
+  // to play out (the bot's hand planner, when loaded: fewer and stronger combinations, bombs, jokers, wild hearts),
+  // and the dealt hands are handed to the teams in the split that makes the teams' totals closest.
+  // A few shuffles are tried and the most even one is kept.
   function dealCards(n, L, balanced, nt) {
+    nt = nt || 2;
+    const rate = G.rateHand;
+    if (balanced && rate) {
+      let best = null;
+      const tries = n >= 8 ? 12 : n >= 6 ? 16 : 24;
+      for (let t = 0; t < tries; t++) {
+        const cards = shuffle(deck(n / 2));
+        const dealt = seq0(n).map(i => cards.slice(i * 27, i * 27 + 27));
+        const score = dealt.map(h => rate(h, L, n)), power = dealt.map(h => handPower(h, L));
+        for (const sp of splits(n, nt)) {
+          const tot = sp.map(team => team.reduce((a, i) => a + score[i], 0));
+          const pw = sp.map(team => team.reduce((a, i) => a + power[i], 0));
+          // both must be close: how easy the hands are to play out, and the bombs / jokers / wild hearts
+          const gap = Math.max((Math.max(...tot) - Math.min(...tot)) / 30, (Math.max(...pw) - Math.min(...pw)) / 2);
+          if (!best || gap < best.gap) best = { gap, dealt, sp };
+        }
+        if (best.gap <= 0.25) break;
+      }
+      // team t's hands go to its seats (t, t + nt, ...), in random order
+      const hands = {};
+      best.sp.forEach((team, t) => shuffle(team.slice()).forEach((hi, k) => { hands[t + k * nt] = best.dealt[hi]; }));
+      return hands;
+    }
     let best = null;
     for (let t = 0; t < (balanced ? 150 : 1); t++) {
       const cards = shuffle(deck(n / 2));
@@ -369,5 +426,5 @@
     return deal(S, S.result);
   }
 
-  Object.assign(G, { teamPower, dealCards, startRecord, pay, timeout, giveBack, returnable, canBeat, P, team, ov, isWild, analyze, beats, choose, sortHand, newGame, play, pass, nextHand, nextActive, deck, score });
+  Object.assign(G, { handPower, teamPower, dealCards, startRecord, pay, timeout, giveBack, returnable, canBeat, P, team, ov, isWild, analyze, beats, choose, sortHand, newGame, play, pass, nextHand, nextActive, deck, score });
 })(typeof window !== 'undefined' ? (window.GD = {}) : typeof module !== 'undefined' ? module.exports : (globalThis.GD = {}));

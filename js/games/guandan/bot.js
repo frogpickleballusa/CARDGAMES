@@ -423,5 +423,8 @@
     return false;
   }
 
+  // lets the engine's balanced deal rate hands: higher = easier to play out (the expert planner's view)
+  GD.rateHand = (hand, L, n) => { CUR = EX; BOSS = null; return -decompose(hand, L, n).cost; };
+
   Object.assign(B, { isBot, botUid, decide, act, candidates, decompose, EX });
 })(typeof module !== 'undefined' && module.exports ? module.exports : (globalThis.BOT = {}));
